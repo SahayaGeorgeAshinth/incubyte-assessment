@@ -2,6 +2,9 @@ import { Event, Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../errors/HttpError';
 import { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas';
 
+/** Escapes LIKE wildcards so user input like "%" or "_" matches literally. */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
+
 /** Soonest first; name breaks ties so the order is stable. */
 const CHRONOLOGICAL: Prisma.EventOrderByWithRelationInput[] = [{ dateTime: 'asc' }, { name: 'asc' }];
 
@@ -39,8 +42,8 @@ export class EventService {
 
     return this.db.event.findMany({
       where: {
-        ...(query.name && { name: { contains: query.name, mode: 'insensitive' } }),
-        ...(query.venue && { venue: { contains: query.venue, mode: 'insensitive' } }),
+        ...(query.name && { name: { contains: escapeLike(query.name), mode: 'insensitive' } }),
+        ...(query.venue && { venue: { contains: escapeLike(query.venue), mode: 'insensitive' } }),
         ...(query.category && { category: query.category }),
         dateTime,
         price,

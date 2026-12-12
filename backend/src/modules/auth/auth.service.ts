@@ -20,6 +20,9 @@ export interface AuthResult {
 export const toPublicUser = ({ id, name, email, role }: User): PublicUser => ({ id, name, email, role });
 
 export class AuthService {
+  /** Hash compared against when the email is unknown, so both paths cost the same. */
+  private dummyHash?: Promise<string>;
+
   constructor(
     private readonly db: PrismaClient,
     private readonly hasher: PasswordHasher,
@@ -45,11 +48,17 @@ export class AuthService {
   /** Same error for unknown email and wrong password, so accounts cannot be enumerated. */
   async login(input: LoginInput): Promise<AuthResult> {
     const user = await this.db.user.findUnique({ where: { email: input.email } });
-    const valid = user ? await this.hasher.verify(input.password, user.passwordHash) : false;
+    const hash = user?.passwordHash ?? (await this.getDummyHash());
+    const valid = await this.hasher.verify(input.password, hash);
     if (!user || !valid) {
       throw new UnauthorizedError('Invalid email or password');
     }
     return this.issue(user);
+  }
+
+  private getDummyHash(): Promise<string> {
+    this.dummyHash ??= this.hasher.hash('timing-equaliser-not-a-real-password');
+    return this.dummyHash;
   }
 
   private issue(user: User): AuthResult {
