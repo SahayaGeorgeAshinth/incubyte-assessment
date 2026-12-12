@@ -20,6 +20,7 @@ model User {
   role         Role     @default(USER)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  bookings     Booking[]
 }
 
 enum EventCategory {
@@ -42,6 +43,30 @@ model Event {
   seatsAvailable Int
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+  bookings       Booking[]
 
   @@index([dateTime])
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+  userId      String
+  eventId     String
+  tickets     Int
+  /// Ticket price captured at booking time, so later price changes never alter what was paid.
+  unitPrice   Decimal       @db.Decimal(10, 2)
+  totalPrice  Decimal       @db.Decimal(12, 2)
+  status      BookingStatus @default(CONFIRMED)
+  bookedAt    DateTime      @default(now())
+  cancelledAt DateTime?
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([userId, bookedAt])
+  @@index([eventId, status])
 }
