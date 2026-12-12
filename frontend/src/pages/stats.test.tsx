@@ -83,6 +83,17 @@ describe('admin sales dashboard', () => {
     expect(within(rock).getByText(formatMoney(130))).toBeInTheDocument()
     const packed = screen.getByText('Packed Gig').closest('tr')!
     expect(within(packed).getByText('Sold out')).toBeInTheDocument()
+    expect(within(rock).queryByText('Sold out')).not.toBeInTheDocument()
+  })
+
+  it('treats an upcoming event with no seats at all as sold out', async () => {
+    signIn(admin)
+    mockApi({ ...asAdmin, 'GET /admin/stats': { body: stats([row({ name: 'Zero Cap', seatsSold: 0, seatsAvailable: 0, capacity: 0 })]) } })
+    renderApp('/admin/stats')
+
+    const zero = (await screen.findByText('Zero Cap')).closest('tr')!
+    expect(within(zero).getByText('0 / 0')).toBeInTheDocument()
+    expect(within(zero).getByText('Sold out')).toBeInTheDocument()
   })
 
   it('marks events that have already happened as past', async () => {
