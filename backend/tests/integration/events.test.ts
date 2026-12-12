@@ -330,6 +330,20 @@ describe('GET /api/events/search', () => {
     expect(res.body).toEqual([]);
   });
 
+  it('ignores empty filter values, as sent by an untouched search form', async () => {
+    const res = await search({ name: '', venue: ' ', category: '', from: '', to: '', minPrice: '', maxPrice: '' });
+
+    expect(res.status).toBe(200);
+    expect(ids(res)).toEqual([rock.id, jazz.id, football.id]);
+  });
+
+  it('treats SQL wildcard characters in text filters literally', async () => {
+    const percent = await insertEvent({ name: '100% Comedy', dateTime: new Date('2099-09-01T19:00:00Z') });
+
+    expect(ids(await search({ name: '%' }))).toEqual([percent.id]);
+    expect(ids(await search({ venue: '_' }))).toEqual([]);
+  });
+
   it.each([
     ['from after to', { from: '2099-08-01', to: '2099-07-01' }],
     ['minPrice above maxPrice', { minPrice: '100', maxPrice: '10' }],
