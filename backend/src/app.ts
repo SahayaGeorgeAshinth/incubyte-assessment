@@ -1,12 +1,35 @@
 import cors from 'cors';
 import express, { Express } from 'express';
+import { PrismaClient } from '@prisma/client';
 import { env } from './config/env';
+import { prisma } from './lib/prisma';
+import { authenticate } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { authRouter } from './modules/auth/auth.routes';
+import { AuthService } from './modules/auth/auth.service';
+import { BcryptPasswordHasher, PasswordHasher } from './modules/auth/password';
+import { TokenService } from './modules/auth/token.service';
 
-/** Builds the Express application. Kept separate from `server.ts` so tests can use it directly. */
-export function createApp(): Express {
+export interface AppDependencies {
+  db: PrismaClient;
+  hasher: PasswordHasher;
+  tokens: TokenService;
+}
+
+/**
+ * Builds the Express application. Dependencies are injected (with production
+ * defaults) so the composition is explicit and easy to replace in tests.
+ */
+export function createApp(overrides: Partial<AppDependencies> = {}): Express {
+  const deps: AppDependencies = {
+    db: prisma,
+    hasher: new BcryptPasswordHasher(),
+    tokens: new TokenService(),
+    ...overrides,
+  };
+  const requireAuth = authenticate(deps.db, deps.tokens);
+
   const app = express();
-
   app.disable('x-powered-by');
   app.use(cors({ origin: env.corsOrigins }));
   app.use(express.json({ limit: '100kb' }));
@@ -14,6 +37,7 @@ export function createApp(): Express {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+  app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), requireAuth));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
