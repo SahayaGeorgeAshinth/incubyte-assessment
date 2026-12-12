@@ -71,7 +71,17 @@ const queryPrice = z
   .transform(Number);
 const queryText = z.string().trim().max(200).optional();
 
-export const searchEventsSchema = z
+/** Search forms send untouched fields as empty strings; treat those as "no filter". */
+const dropBlankValues = (query: unknown) =>
+  Object.fromEntries(
+    Object.entries((query ?? {}) as Record<string, unknown>).filter(
+      ([, value]) => !(typeof value === 'string' && value.trim() === ''),
+    ),
+  );
+
+export const searchEventsSchema = z.preprocess(
+  dropBlankValues,
+  z
   .object({
     name: queryText,
     venue: queryText,
@@ -89,7 +99,8 @@ export const searchEventsSchema = z
   .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
     message: '"minPrice" must not be greater than "maxPrice"',
     path: ['minPrice'],
-  });
+  }),
+);
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
