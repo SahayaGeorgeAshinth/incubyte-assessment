@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatMoney, formatPrice, fromLocalInputValue, relativeTime, titleCase, toLocalInputValue } from './format'
+import { formatDateTime, formatMoney, formatPrice, fromLocalInputValue, relativeTime, titleCase, toLocalInputValue, formatPercent } from './format'
 
 describe('format helpers', () => {
   it('formats prices and free events', () => {
@@ -28,5 +28,17 @@ describe('format helpers', () => {
   })
   it('title-cases categories', () => {
     expect(titleCase('CONCERT')).toBe('Concert')
+  })
+})
+
+describe('formatPercent', () => {
+  it('formats a 0..1 rate with one decimal place', () => {
+    expect(formatPercent(0.5333)).toBe('53.3%')
+    expect(formatPercent(0)).toBe('0.0%')
+    expect(formatPercent(1)).toBe('100.0%')
+  })
+
+  it('shows a dash for non-finite values', () => {
+    expect(formatPercent(Number.NaN)).toBe('—')
   })
 })

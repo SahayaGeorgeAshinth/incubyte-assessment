@@ -2,11 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { adminApi } from '../api'
 import { errorMessage } from '../api/client'
 import { Badge, EmptyState, ErrorState, Spinner } from '../components/ui'
-import { formatDateTime, formatMoney } from '../lib/format'
+import { formatDateTime, formatMoney, formatPercent } from '../lib/format'
 import type { AdminStats, EventStats } from '../types'
-
-/** 0.5333 -> "53.3%" */
-export const formatPercent = (rate: number): string => `${(Math.round(rate * 1000) / 10).toFixed(1)}%`
 
 function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
