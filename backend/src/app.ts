@@ -3,12 +3,14 @@ import express, { Express } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { env } from './config/env';
 import { prisma } from './lib/prisma';
-import { authenticate } from './middleware/auth';
+import { authenticate, requireRole } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher, PasswordHasher } from './modules/auth/password';
 import { TokenService } from './modules/auth/token.service';
+import { eventRouter } from './modules/events/event.routes';
+import { EventService } from './modules/events/event.service';
 
 export interface AppDependencies {
   db: PrismaClient;
@@ -28,6 +30,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     ...overrides,
   };
   const requireAuth = authenticate(deps.db, deps.tokens);
+  const adminOnly = requireRole('ADMIN');
 
   const app = express();
   app.disable('x-powered-by');
@@ -38,6 +41,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     res.json({ status: 'ok' });
   });
   app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), requireAuth));
+  app.use('/api/events', requireAuth, eventRouter(new EventService(deps.db), adminOnly));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
