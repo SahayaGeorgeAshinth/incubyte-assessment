@@ -1,6 +1,8 @@
 import cors from 'cors';
 import express, { Express } from 'express';
 import { PrismaClient } from '@prisma/client';
+import swaggerUi from 'swagger-ui-express';
+import { openApiDocument } from './docs/openapi';
 import { env } from './config/env';
 import { prisma } from './lib/prisma';
 import { adminRouter } from './modules/admin/admin.routes';
@@ -48,6 +50,11 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   const authLimiter = rateLimiter(deps.rateLimits.auth);
   app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
   app.use(express.json({ limit: '100kb' }));
+
+  app.get('/api/openapi.json', (_req, res) => {
+    res.json(openApiDocument);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: 'Event Ticket Booking API' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
