@@ -1,0 +1,43 @@
+import { request } from './client'
+import type { AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from '../types'
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    request<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } }),
+  register: (name: string, email: string, password: string) =>
+    request<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } }),
+  me: (signal?: AbortSignal) => request<{ user: User }>('/auth/me', { signal }),
+}
+
+export function buildSearchQuery(filters: EventFilters): string {
+  const params = new URLSearchParams()
+  for (const [key, raw] of Object.entries(filters)) {
+    if (raw === undefined || raw === null || raw === false) continue
+    const value = typeof raw === 'string' ? raw.trim() : String(raw)
+    if (value === '') continue
+    params.set(key, value)
+  }
+  return params.toString()
+}
+
+export const eventsApi = {
+  list: (signal?: AbortSignal) => request<EventItem[]>('/events', { signal }),
+  search: (filters: EventFilters, signal?: AbortSignal) => {
+    const q = buildSearchQuery(filters)
+    return q ? request<EventItem[]>(`/events/search?${q}`, { signal }) : request<EventItem[]>('/events', { signal })
+  },
+  get: (id: string, signal?: AbortSignal) => request<EventItem>(`/events/${encodeURIComponent(id)}`, { signal }),
+  create: (input: EventInput) => request<EventItem>('/events', { method: 'POST', body: input }),
+  update: (id: string, input: Partial<EventInput>) =>
+    request<EventItem>(`/events/${encodeURIComponent(id)}`, { method: 'PUT', body: input }),
+  remove: (id: string) => request<void>(`/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  addSeats: (id: string, seats: number) =>
+    request<EventItem>(`/events/${encodeURIComponent(id)}/add-seats`, { method: 'POST', body: { seats } }),
+  book: (id: string, tickets: number) =>
+    request<Booking>(`/events/${encodeURIComponent(id)}/book`, { method: 'POST', body: { tickets } }),
+}
+
+export const bookingsApi = {
+  mine: (signal?: AbortSignal) => request<Booking[]>('/bookings/me', { signal }),
+  cancel: (id: string) => request<Booking>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+}
