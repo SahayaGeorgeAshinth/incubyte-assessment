@@ -1,0 +1,78 @@
+import { Event, Prisma, PrismaClient } from '@prisma/client';
+import { ConflictError, NotFoundError } from '../../errors/HttpError';
+import { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas';
+
+const isUniqueViolation = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+
+/** Business logic for events. Admin checks happen in the routing layer. */
+export class EventService {
+  constructor(private readonly db: PrismaClient) {}
+
+  async create(input: CreateEventInput): Promise<Event> {
+    try {
+      return await this.db.event.create({ data: input });
+    } catch (err) {
+      throw this.translateUniqueCode(err, input.code);
+    }
+  }
+
+  listUpcoming(): Promise<Event[]> {
+    return this.db.event.findMany({
+      where: { dateTime: { gt: new Date() } },
+      orderBy: [{ dateTime: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  search(query: SearchEventsQuery): Promise<Event[]> {
+    const dateTime: Prisma.DateTimeFilter = {};
+    if (!query.includePast) dateTime.gt = new Date();
+    if (query.from) dateTime.gte = query.from;
+    if (query.to) dateTime.lte = query.to;
+
+    const price: Prisma.DecimalFilter = {};
+    if (query.minPrice !== undefined) price.gte = query.minPrice;
+    if (query.maxPrice !== undefined) price.lte = query.maxPrice;
+
+    return this.db.event.findMany({
+      where: {
+        ...(query.name && { name: { contains: query.name, mode: 'insensitive' } }),
+        ...(query.venue && { venue: { contains: query.venue, mode: 'insensitive' } }),
+        ...(query.category && { category: query.category }),
+        dateTime,
+        price,
+      },
+      orderBy: [{ dateTime: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async getById(id: string): Promise<Event> {
+    const event = await this.db.event.findUnique({ where: { id } });
+    if (!event) throw new NotFoundError('Event not found');
+    return event;
+  }
+
+  async update(id: string, input: UpdateEventInput): Promise<Event> {
+    await this.getById(id);
+    try {
+      return await this.db.event.update({ where: { id }, data: input });
+    } catch (err) {
+      throw this.translateUniqueCode(err, input.code);
+    }
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.getById(id);
+    await this.db.event.delete({ where: { id } });
+  }
+
+  /** Atomic increment, so concurrent bookings and seat additions never lose updates. */
+  async addSeats(id: string, seats: number): Promise<Event> {
+    await this.getById(id);
+    return this.db.event.update({ where: { id }, data: { seatsAvailable: { increment: seats } } });
+  }
+
+  private translateUniqueCode(err: unknown, code?: string): unknown {
+    return isUniqueViolation(err) ? new ConflictError(`Event code "${code}" already exists`) : err;
+  }
+}
