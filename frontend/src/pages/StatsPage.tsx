@@ -40,7 +40,7 @@ function OccupancyMeter({ event }: { event: EventStats }) {
 
 function statusBadge(event: EventStats) {
   if (new Date(event.dateTime).getTime() <= Date.now()) return <Badge tone="slate">Past</Badge>
-  if (event.capacity > 0 && event.seatsAvailable === 0) return <Badge tone="rose">Sold out</Badge>
+  if (event.seatsAvailable === 0) return <Badge tone="rose">Sold out</Badge>
   return null
 }
 
