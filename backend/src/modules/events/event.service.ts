@@ -64,8 +64,18 @@ export class EventService {
     }
   }
 
+  /**
+   * Deleting an upcoming event would silently void tickets people paid for, so it
+   * is refused while confirmed bookings exist. Otherwise its bookings go with it.
+   */
   async delete(id: string): Promise<void> {
-    await this.getById(id);
+    const event = await this.getById(id);
+    if (event.dateTime > new Date()) {
+      const confirmed = await this.db.booking.count({ where: { eventId: id, status: 'CONFIRMED' } });
+      if (confirmed > 0) {
+        throw new ConflictError('Cannot delete an upcoming event with confirmed bookings');
+      }
+    }
     await this.db.event.delete({ where: { id } });
   }
 

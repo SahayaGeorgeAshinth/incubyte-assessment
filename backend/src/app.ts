@@ -9,6 +9,8 @@ import { authRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher, PasswordHasher } from './modules/auth/password';
 import { TokenService } from './modules/auth/token.service';
+import { bookingRouter, eventBookingRouter } from './modules/bookings/booking.routes';
+import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
 import { EventService } from './modules/events/event.service';
 
@@ -41,7 +43,9 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     res.json({ status: 'ok' });
   });
   app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), requireAuth));
-  app.use('/api/events', requireAuth, eventRouter(new EventService(deps.db), adminOnly));
+  const bookings = new BookingService(deps.db);
+  app.use('/api/events', requireAuth, eventBookingRouter(bookings), eventRouter(new EventService(deps.db), adminOnly));
+  app.use('/api/bookings', requireAuth, bookingRouter(bookings));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
