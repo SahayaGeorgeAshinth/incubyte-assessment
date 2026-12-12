@@ -46,3 +46,35 @@ export interface EventFilters {
 }
 
 export type EventInput = Pick<EventItem, 'code' | 'name' | 'venue' | 'category' | 'dateTime' | 'price' | 'seatsAvailable'>
+
+/** Per-event sales figures from GET /admin/stats. */
+export interface EventStats {
+  id: string
+  code: string
+  name: string
+  dateTime: string
+  price: number
+  seatsSold: number
+  seatsAvailable: number
+  /** seatsSold + seatsAvailable */
+  capacity: number
+  /** 0..1 */
+  occupancyRate: number
+  revenue: number
+  confirmedBookings: number
+  cancelledBookings: number
+}
+
+export interface AdminStats {
+  totals: {
+    events: number
+    upcomingEvents: number
+    ticketsSold: number
+    seatsAvailable: number
+    revenue: number
+    confirmedBookings: number
+    cancelledBookings: number
+    occupancyRate: number
+  }
+  events: EventStats[]
+}
