@@ -25,17 +25,16 @@ const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'OTHER'];
 const eventInput = {
   code: {
     type: 'string',
-    minLength: 1,
-    maxLength: 50,
+    pattern: '^[A-Za-z0-9-]{3,20}$',
     example: 'ROCK-2027',
-    description: 'Trimmed, upper-cased, unique case-insensitively',
+    description: '3-20 letters, digits or hyphens; trimmed, upper-cased, unique case-insensitively',
   },
   name: { type: 'string', minLength: 1, maxLength: 200, example: 'Rock Night' },
   venue: { type: 'string', minLength: 1, maxLength: 200, example: 'City Arena' },
   category: { type: 'string', enum: CATEGORIES, description: 'Case-insensitive on input' },
   dateTime: { type: 'string', format: 'date-time', description: 'Must be in the future' },
-  price: { type: 'number', minimum: 0, maximum: MAX_PRICE, example: 49.99 },
-  seatsAvailable: { type: 'integer', minimum: 0, example: 100 },
+  price: { type: 'number', minimum: 0, maximum: MAX_PRICE, multipleOf: 0.01, example: 49.99 },
+  seatsAvailable: { type: 'integer', minimum: 0, maximum: 1_000_000, example: 100 },
 };
 
 /** Hand-written OpenAPI 3.0 description of the API; a test keeps it in sync with the routes. */
