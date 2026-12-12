@@ -19,10 +19,16 @@ beforeEach(async () => {
 afterAll(() => testDb.$disconnect());
 
 const book = (user: TestUser, eventId: string, body: unknown) =>
-  request(app).post(`/api/events/${eventId}/book`).set(...bearer(user.token)).send(body as object);
+  request(app)
+    .post(`/api/events/${eventId}/book`)
+    .set(...bearer(user.token))
+    .send(body as object);
 const cancel = (user: TestUser, bookingId: string) =>
-  request(app).post(`/api/bookings/${bookingId}/cancel`).set(...bearer(user.token));
-const seatsOf = async (eventId: string) => (await testDb.event.findUniqueOrThrow({ where: { id: eventId } })).seatsAvailable;
+  request(app)
+    .post(`/api/bookings/${bookingId}/cancel`)
+    .set(...bearer(user.token));
+const seatsOf = async (eventId: string) =>
+  (await testDb.event.findUniqueOrThrow({ where: { id: eventId } })).seatsAvailable;
 
 describe('POST /api/events/:id/book', () => {
   it('creates a confirmed booking, priced at the current ticket price, and decrements seats', async () => {
@@ -122,7 +128,9 @@ describe('POST /api/events/:id/book', () => {
   it('never oversells under concurrent requests', async () => {
     const event = await insertEvent({ seatsAvailable: 5 });
 
-    const results = await Promise.all(Array.from({ length: 12 }, () => book(alice, event.id, { tickets: 1 })));
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => book(alice, event.id, { tickets: 1 })),
+    );
 
     expect(results.filter((r) => r.status === 201)).toHaveLength(5);
     expect(results.filter((r) => r.status === 409)).toHaveLength(7);
@@ -132,14 +140,16 @@ describe('POST /api/events/:id/book', () => {
 });
 
 describe('GET /api/bookings/me', () => {
-  it('returns only the caller\'s bookings, newest first, with event details', async () => {
+  it("returns only the caller's bookings, newest first, with event details", async () => {
     const first = await insertEvent({ name: 'First' });
     const second = await insertEvent({ name: 'Second' });
     await book(alice, first.id, { tickets: 1 });
     await book(bob, first.id, { tickets: 2 });
     await book(alice, second.id, { tickets: 2 });
 
-    const res = await request(app).get('/api/bookings/me').set(...bearer(alice.token));
+    const res = await request(app)
+      .get('/api/bookings/me')
+      .set(...bearer(alice.token));
 
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(2);
@@ -150,16 +160,23 @@ describe('GET /api/bookings/me', () => {
   it('keeps the price paid even if the ticket price changes later', async () => {
     const event = await insertEvent({ price: 10 });
     await book(alice, event.id, { tickets: 2 });
-    await request(app).put(`/api/events/${event.id}`).set(...bearer(admin.token)).send({ price: 99 });
+    await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ price: 99 });
 
-    const res = await request(app).get('/api/bookings/me').set(...bearer(alice.token));
+    const res = await request(app)
+      .get('/api/bookings/me')
+      .set(...bearer(alice.token));
 
     expect(res.body[0]).toMatchObject({ unitPrice: 10, totalPrice: 20 });
     expect(res.body[0].event.price).toBe(99);
   });
 
   it('returns an empty list for a user with no bookings', async () => {
-    const res = await request(app).get('/api/bookings/me').set(...bearer(bob.token));
+    const res = await request(app)
+      .get('/api/bookings/me')
+      .set(...bearer(bob.token));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
@@ -183,7 +200,7 @@ describe('POST /api/bookings/:id/cancel', () => {
     expect(await seatsOf(event.id)).toBe(10);
   });
 
-  it('forbids cancelling someone else\'s booking, even for an admin', async () => {
+  it("forbids cancelling someone else's booking, even for an admin", async () => {
     const event = await insertEvent({ seatsAvailable: 10 });
     const booking = (await book(alice, event.id, { tickets: 2 })).body;
 
@@ -229,12 +246,15 @@ describe('POST /api/bookings/:id/cancel', () => {
     expect(await seatsOf(event.id)).toBe(5);
   });
 
-  it.each(['00000000-0000-0000-0000-000000000000', 'nope'])('returns 404 for unknown booking %s', async (id) => {
-    const res = await cancel(alice, id);
+  it.each(['00000000-0000-0000-0000-000000000000', 'nope'])(
+    'returns 404 for unknown booking %s',
+    async (id) => {
+      const res = await cancel(alice, id);
 
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Booking not found');
-  });
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('Booking not found');
+    },
+  );
 });
 
 describe('deleting events that have bookings', () => {
@@ -242,7 +262,9 @@ describe('deleting events that have bookings', () => {
     const event = await insertEvent();
     await book(alice, event.id, { tickets: 1 });
 
-    const res = await request(app).delete(`/api/events/${event.id}`).set(...bearer(admin.token));
+    const res = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set(...bearer(admin.token));
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('Cannot delete an upcoming event with confirmed bookings');
@@ -253,7 +275,9 @@ describe('deleting events that have bookings', () => {
     const booking = (await book(alice, event.id, { tickets: 1 })).body;
     await cancel(alice, booking.id);
 
-    const res = await request(app).delete(`/api/events/${event.id}`).set(...bearer(admin.token));
+    const res = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set(...bearer(admin.token));
 
     expect(res.status).toBe(204);
     expect(await testDb.booking.count()).toBe(0);

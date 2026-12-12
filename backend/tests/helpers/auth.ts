@@ -12,7 +12,10 @@ export interface TestUser {
 let counter = 0;
 
 /** Registers a regular user through the public API and returns their token. */
-export async function registerUser(app: Express, overrides: Partial<{ name: string; email: string; password: string }> = {}): Promise<TestUser> {
+export async function registerUser(
+  app: Express,
+  overrides: Partial<{ name: string; email: string; password: string }> = {},
+): Promise<TestUser> {
   counter += 1;
   const body = {
     name: overrides.name ?? `User ${counter}`,

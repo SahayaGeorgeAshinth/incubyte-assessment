@@ -8,8 +8,7 @@ export const notFoundHandler: RequestHandler = (req, res) => {
 
 function isMalformedJson(err: unknown): boolean {
   return (
-    err instanceof SyntaxError &&
-    (err as SyntaxError & { type?: string }).type === 'entity.parse.failed'
+    err instanceof SyntaxError && (err as SyntaxError & { type?: string }).type === 'entity.parse.failed'
   );
 }
 
@@ -20,7 +19,9 @@ function isMalformedJson(err: unknown): boolean {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
-    res.status(err.status).json(err.details ? { error: err.message, details: err.details } : { error: err.message });
+    res
+      .status(err.status)
+      .json(err.details ? { error: err.message, details: err.details } : { error: err.message });
     return;
   }
   if (isMalformedJson(err)) {
