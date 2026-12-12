@@ -1,0 +1,62 @@
+# TicketHive frontend
+
+React 19 + Vite + TypeScript + Tailwind CSS v4 single-page app for the Event Ticket Booking System.
+It talks to the backend in `../backend` using the contract in the project's API contract.
+
+## Run it
+
+```bash
+cp .env.example .env        # VITE_API_URL defaults to http://localhost:4000/api
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Dev server on port 5173 |
+| `npm test` | Vitest + Testing Library (107 tests) |
+| `npm run coverage` | Tests with V8 coverage (~91% lines) |
+| `npm run typecheck` | `tsc -b` |
+| `npm run build` | Type-check and production build to `dist/` |
+| `npm run lint` | oxlint |
+
+## Features
+
+- **Auth**: register and login with client-side validation that mirrors the server rules, password
+  strength meter, show/hide password, JWT session with automatic logout at token expiry, logout on any
+  401, logout synced across tabs, safe "return to where you were" redirect (no open redirects).
+- **Events dashboard**: debounced name search, venue, category, date range and price range filters,
+  "include past events", sorting, shareable URLs (filters live in the query string), loading skeletons,
+  empty and error states with retry.
+- **Booking**: quantity picker with +/- buttons capped at seats left and the 10-per-booking limit,
+  live total, Book disabled (with reason) when sold out or already started, conflict (409) handling
+  that refreshes the list, double-submit protection.
+- **My bookings**: Upcoming / Past / Cancelled tabs, confirm-before-cancel, Cancel disabled once the
+  event has started, booking reference and totals.
+- **Admin** (role `ADMIN` only): event table with stats, create / edit (sends only changed fields) /
+  delete with confirmation, add seats, server field errors mapped onto the form (e.g. duplicate code).
+- **Accessibility and responsiveness**: labelled inputs with linked error messages, focus-trapped modals
+  with Escape to close and an inert background, skip link, keyboard-friendly tabs, mobile menu and
+  bottom-sheet dialogs.
+
+## Structure
+
+```
+src/
+  api/          fetch client (errors, auth header, 401 handling) and typed endpoints
+  auth/         session storage, AuthContext, route guards
+  components/   Layout, EventCard, BookingModal, EventFormModal, Modal, Toast, ui primitives
+  lib/          pure, unit-tested rules: availability, ticket validation, form validation, filters, formatting
+  pages/        Events, My bookings, Admin, Login/Register, 404
+  test/         test setup and helpers (mock API router, fixtures)
+```
+
+Business rules live in `src/lib` as pure functions so they are tested in isolation; pages are tested
+end-to-end through the router with a mocked `fetch`.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Events](docs/screenshots/events-desktop.png) | ![Admin](docs/screenshots/admin-desktop.png) |
+| ![Login](docs/screenshots/login-desktop.png) | ![Booking on mobile](docs/screenshots/book-mobile.png) |
