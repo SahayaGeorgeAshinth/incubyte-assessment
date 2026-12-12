@@ -82,24 +82,30 @@ const dropBlankValues = (query: unknown) =>
 export const searchEventsSchema = z.preprocess(
   dropBlankValues,
   z
-  .object({
-    name: queryText,
-    venue: queryText,
-    category: categorySchema.optional(),
-    from: queryDate.transform((value) => new Date(value)).optional(),
-    // A date-only upper bound ("2027-01-31") includes the whole of that day.
-    to: queryDate
-      .transform((value) => (DATE_ONLY.test(value) ? new Date(`${value}T23:59:59.999Z`) : new Date(value)))
-      .optional(),
-    minPrice: queryPrice.optional(),
-    maxPrice: queryPrice.optional(),
-    includePast: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
-  })
-  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: '"from" must not be after "to"', path: ['from'] })
-  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
-    message: '"minPrice" must not be greater than "maxPrice"',
-    path: ['minPrice'],
-  }),
+    .object({
+      name: queryText,
+      venue: queryText,
+      category: categorySchema.optional(),
+      from: queryDate.transform((value) => new Date(value)).optional(),
+      // A date-only upper bound ("2027-01-31") includes the whole of that day.
+      to: queryDate
+        .transform((value) => (DATE_ONLY.test(value) ? new Date(`${value}T23:59:59.999Z`) : new Date(value)))
+        .optional(),
+      minPrice: queryPrice.optional(),
+      maxPrice: queryPrice.optional(),
+      includePast: z
+        .enum(['true', 'false'])
+        .transform((value) => value === 'true')
+        .optional(),
+    })
+    .refine((q) => !q.from || !q.to || q.from <= q.to, {
+      message: '"from" must not be after "to"',
+      path: ['from'],
+    })
+    .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
+      message: '"minPrice" must not be greater than "maxPrice"',
+      path: ['minPrice'],
+    }),
 );
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;

@@ -25,10 +25,17 @@ export function eventPayload(overrides: Record<string, unknown> = {}): Record<st
  * Inserts an event straight into the database. Used for states the API forbids
  * creating, such as events that have already started.
  */
-export async function insertEvent(overrides: Partial<{
-  code: string; name: string; venue: string; category: 'CONCERT' | 'CONFERENCE' | 'SPORTS' | 'THEATRE' | 'OTHER';
-  dateTime: Date; price: number; seatsAvailable: number;
-}> = {}) {
+export async function insertEvent(
+  overrides: Partial<{
+    code: string;
+    name: string;
+    venue: string;
+    category: 'CONCERT' | 'CONFERENCE' | 'SPORTS' | 'THEATRE' | 'OTHER';
+    dateTime: Date;
+    price: number;
+    seatsAvailable: number;
+  }> = {},
+) {
   counter += 1;
   return testDb.event.create({
     data: {

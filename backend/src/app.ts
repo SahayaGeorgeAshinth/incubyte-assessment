@@ -44,7 +44,12 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   });
   app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), requireAuth));
   const bookings = new BookingService(deps.db);
-  app.use('/api/events', requireAuth, eventBookingRouter(bookings), eventRouter(new EventService(deps.db), adminOnly));
+  app.use(
+    '/api/events',
+    requireAuth,
+    eventBookingRouter(bookings),
+    eventRouter(new EventService(deps.db), adminOnly),
+  );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
 
   app.use(notFoundHandler);

@@ -137,7 +137,9 @@ describe('GET /api/auth/me (authentication middleware)', () => {
   it('returns the current user for a valid token', async () => {
     const user = await registerUser(app);
 
-    const res = await request(app).get('/api/auth/me').set(...bearer(user.token));
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set(...bearer(user.token));
 
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ id: user.id, email: user.email, role: 'USER' });
@@ -164,7 +166,9 @@ describe('GET /api/auth/me (authentication middleware)', () => {
     const user = await registerUser(app);
     const forged = jwt.sign({ sub: user.id, role: 'ADMIN' }, 'some-other-secret-some-other-secret!!');
 
-    const res = await request(app).get('/api/auth/me').set(...bearer(forged));
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set(...bearer(forged));
 
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('Invalid or expired token');
@@ -174,7 +178,9 @@ describe('GET /api/auth/me (authentication middleware)', () => {
     const user = await registerUser(app);
     const expired = jwt.sign({ sub: user.id }, process.env.JWT_SECRET as string, { expiresIn: -10 });
 
-    const res = await request(app).get('/api/auth/me').set(...bearer(expired));
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set(...bearer(expired));
 
     expect(res.status).toBe(401);
   });
@@ -183,7 +189,9 @@ describe('GET /api/auth/me (authentication middleware)', () => {
     const user = await registerUser(app);
     const unsigned = jwt.sign({ sub: user.id }, '', { algorithm: 'none' });
 
-    const res = await request(app).get('/api/auth/me').set(...bearer(unsigned));
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set(...bearer(unsigned));
 
     expect(res.status).toBe(401);
   });
@@ -192,7 +200,9 @@ describe('GET /api/auth/me (authentication middleware)', () => {
     const user = await registerUser(app);
     await testDb.user.delete({ where: { id: user.id } });
 
-    const res = await request(app).get('/api/auth/me').set(...bearer(user.token));
+    const res = await request(app)
+      .get('/api/auth/me')
+      .set(...bearer(user.token));
 
     expect(res.status).toBe(401);
   });

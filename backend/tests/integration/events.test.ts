@@ -16,7 +16,10 @@ beforeEach(async () => {
 afterAll(() => testDb.$disconnect());
 
 const createEvent = (overrides: Record<string, unknown> = {}) =>
-  request(app).post('/api/events').set(...bearer(admin.token)).send(eventPayload(overrides));
+  request(app)
+    .post('/api/events')
+    .set(...bearer(admin.token))
+    .send(eventPayload(overrides));
 
 describe('access control', () => {
   it('requires a token to list events', async () => {
@@ -25,7 +28,10 @@ describe('access control', () => {
   });
 
   it('forbids regular users from creating events', async () => {
-    const res = await request(app).post('/api/events').set(...bearer(user.token)).send(eventPayload());
+    const res = await request(app)
+      .post('/api/events')
+      .set(...bearer(user.token))
+      .send(eventPayload());
 
     expect(res.status).toBe(403);
     expect(res.body.error).toBe('Admin access required');
@@ -34,9 +40,17 @@ describe('access control', () => {
   it('forbids regular users from updating, deleting or adding seats', async () => {
     const event = await insertEvent();
 
-    const put = await request(app).put(`/api/events/${event.id}`).set(...bearer(user.token)).send({ name: 'Hacked' });
-    const del = await request(app).delete(`/api/events/${event.id}`).set(...bearer(user.token));
-    const seats = await request(app).post(`/api/events/${event.id}/add-seats`).set(...bearer(user.token)).send({ seats: 5 });
+    const put = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(user.token))
+      .send({ name: 'Hacked' });
+    const del = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set(...bearer(user.token));
+    const seats = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(...bearer(user.token))
+      .send({ seats: 5 });
 
     expect([put.status, del.status, seats.status]).toEqual([403, 403, 403]);
     const unchanged = await testDb.event.findUniqueOrThrow({ where: { id: event.id } });
@@ -121,14 +135,18 @@ describe('GET /api/events', () => {
     const sooner = await insertEvent({ name: 'Sooner', dateTime: new Date(daysFromNow(2)) });
     await insertEvent({ name: 'Past', dateTime: new Date(daysFromNow(-2)) });
 
-    const res = await request(app).get('/api/events').set(...bearer(user.token));
+    const res = await request(app)
+      .get('/api/events')
+      .set(...bearer(user.token));
 
     expect(res.status).toBe(200);
     expect(res.body.map((e: { id: string }) => e.id)).toEqual([sooner.id, later.id]);
   });
 
   it('returns an empty list when there are no upcoming events', async () => {
-    const res = await request(app).get('/api/events').set(...bearer(user.token));
+    const res = await request(app)
+      .get('/api/events')
+      .set(...bearer(user.token));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
@@ -139,18 +157,25 @@ describe('GET /api/events/:id', () => {
   it('returns a single event', async () => {
     const event = await insertEvent();
 
-    const res = await request(app).get(`/api/events/${event.id}`).set(...bearer(user.token));
+    const res = await request(app)
+      .get(`/api/events/${event.id}`)
+      .set(...bearer(user.token));
 
     expect(res.status).toBe(200);
     expect(res.body.id).toBe(event.id);
   });
 
-  it.each(['00000000-0000-0000-0000-000000000000', 'not-a-uuid'])('returns 404 for unknown id %s', async (id) => {
-    const res = await request(app).get(`/api/events/${id}`).set(...bearer(user.token));
+  it.each(['00000000-0000-0000-0000-000000000000', 'not-a-uuid'])(
+    'returns 404 for unknown id %s',
+    async (id) => {
+      const res = await request(app)
+        .get(`/api/events/${id}`)
+        .set(...bearer(user.token));
 
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Event not found');
-  });
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('Event not found');
+    },
+  );
 });
 
 describe('PUT /api/events/:id', () => {
@@ -166,10 +191,13 @@ describe('PUT /api/events/:id', () => {
     expect(res.body).toMatchObject({ name: 'New name', venue: 'Old venue', price: 99 });
   });
 
-  it('allows keeping the event\'s own code', async () => {
+  it("allows keeping the event's own code", async () => {
     const event = await insertEvent({ code: 'KEEP-ME' });
 
-    const res = await request(app).put(`/api/events/${event.id}`).set(...bearer(admin.token)).send({ code: 'keep-me' });
+    const res = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ code: 'keep-me' });
 
     expect(res.status).toBe(200);
   });
@@ -178,7 +206,10 @@ describe('PUT /api/events/:id', () => {
     await insertEvent({ code: 'TAKEN' });
     const event = await insertEvent({ code: 'MINE' });
 
-    const res = await request(app).put(`/api/events/${event.id}`).set(...bearer(admin.token)).send({ code: 'taken' });
+    const res = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ code: 'taken' });
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('Event code "TAKEN" already exists');
@@ -188,7 +219,10 @@ describe('PUT /api/events/:id', () => {
   it('rejects an empty update', async () => {
     const event = await insertEvent();
 
-    const res = await request(app).put(`/api/events/${event.id}`).set(...bearer(admin.token)).send({});
+    const res = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({});
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Validation failed');
@@ -219,14 +253,18 @@ describe('DELETE /api/events/:id', () => {
   it('deletes the event', async () => {
     const event = await insertEvent();
 
-    const res = await request(app).delete(`/api/events/${event.id}`).set(...bearer(admin.token));
+    const res = await request(app)
+      .delete(`/api/events/${event.id}`)
+      .set(...bearer(admin.token));
 
     expect(res.status).toBe(204);
     expect(await testDb.event.findUnique({ where: { id: event.id } })).toBeNull();
   });
 
   it('returns 404 for an unknown event', async () => {
-    const res = await request(app).delete('/api/events/00000000-0000-0000-0000-000000000000').set(...bearer(admin.token));
+    const res = await request(app)
+      .delete('/api/events/00000000-0000-0000-0000-000000000000')
+      .set(...bearer(admin.token));
 
     expect(res.status).toBe(404);
   });
@@ -236,7 +274,10 @@ describe('POST /api/events/:id/add-seats', () => {
   it('increases seats available by the given amount', async () => {
     const event = await insertEvent({ seatsAvailable: 10 });
 
-    const res = await request(app).post(`/api/events/${event.id}/add-seats`).set(...bearer(admin.token)).send({ seats: 50 });
+    const res = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(...bearer(admin.token))
+      .send({ seats: 50 });
 
     expect(res.status).toBe(200);
     expect(res.body.seatsAvailable).toBe(60);
@@ -252,7 +293,10 @@ describe('POST /api/events/:id/add-seats', () => {
   ])('rejects %s seats with 400 and leaves seats unchanged', async (_label, seats) => {
     const event = await insertEvent({ seatsAvailable: 10 });
 
-    const res = await request(app).post(`/api/events/${event.id}/add-seats`).set(...bearer(admin.token)).send({ seats });
+    const res = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(...bearer(admin.token))
+      .send({ seats });
 
     expect(res.status).toBe(400);
     expect((await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(10);
@@ -274,14 +318,41 @@ describe('GET /api/events/search', () => {
   let football: { id: string };
 
   beforeEach(async () => {
-    rock = await insertEvent({ name: 'Rock Festival', venue: 'Wembley Stadium', category: 'CONCERT', price: 80, dateTime: new Date('2099-06-10T18:00:00Z') });
-    jazz = await insertEvent({ name: 'Jazz Evening', venue: 'Blue Note Club', category: 'CONCERT', price: 35, dateTime: new Date('2099-07-01T20:00:00Z') });
-    football = await insertEvent({ name: 'Cup Final', venue: 'Wembley Stadium', category: 'SPORTS', price: 120, dateTime: new Date('2099-08-15T15:00:00Z') });
-    await insertEvent({ name: 'Old Rock Show', venue: 'Wembley Stadium', category: 'CONCERT', price: 50, dateTime: new Date(daysFromNow(-5)) });
+    rock = await insertEvent({
+      name: 'Rock Festival',
+      venue: 'Wembley Stadium',
+      category: 'CONCERT',
+      price: 80,
+      dateTime: new Date('2099-06-10T18:00:00Z'),
+    });
+    jazz = await insertEvent({
+      name: 'Jazz Evening',
+      venue: 'Blue Note Club',
+      category: 'CONCERT',
+      price: 35,
+      dateTime: new Date('2099-07-01T20:00:00Z'),
+    });
+    football = await insertEvent({
+      name: 'Cup Final',
+      venue: 'Wembley Stadium',
+      category: 'SPORTS',
+      price: 120,
+      dateTime: new Date('2099-08-15T15:00:00Z'),
+    });
+    await insertEvent({
+      name: 'Old Rock Show',
+      venue: 'Wembley Stadium',
+      category: 'CONCERT',
+      price: 50,
+      dateTime: new Date(daysFromNow(-5)),
+    });
   });
 
   const search = (query: Record<string, string>) =>
-    request(app).get('/api/events/search').query(query).set(...bearer(user.token));
+    request(app)
+      .get('/api/events/search')
+      .query(query)
+      .set(...bearer(user.token));
   const ids = (res: request.Response) => res.body.map((e: { id: string }) => e.id);
 
   it('matches name case-insensitively and partially, upcoming only', async () => {
@@ -300,7 +371,10 @@ describe('GET /api/events/search', () => {
   });
 
   it('filters by an inclusive date range', async () => {
-    expect(ids(await search({ from: '2099-06-10T18:00:00Z', to: '2099-07-01T20:00:00Z' }))).toEqual([rock.id, jazz.id]);
+    expect(ids(await search({ from: '2099-06-10T18:00:00Z', to: '2099-07-01T20:00:00Z' }))).toEqual([
+      rock.id,
+      jazz.id,
+    ]);
   });
 
   it('treats a date-only "to" as the end of that day', async () => {
@@ -331,7 +405,15 @@ describe('GET /api/events/search', () => {
   });
 
   it('ignores empty filter values, as sent by an untouched search form', async () => {
-    const res = await search({ name: '', venue: ' ', category: '', from: '', to: '', minPrice: '', maxPrice: '' });
+    const res = await search({
+      name: '',
+      venue: ' ',
+      category: '',
+      from: '',
+      to: '',
+      minPrice: '',
+      maxPrice: '',
+    });
 
     expect(res.status).toBe(200);
     expect(ids(res)).toEqual([rock.id, jazz.id, football.id]);
