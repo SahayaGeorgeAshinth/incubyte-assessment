@@ -3,27 +3,32 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { errorMessage, fieldErrors } from '../api/client'
 import { errProps, Field } from '../components/ui'
+import { Logo } from '../components/Layout'
+import { IconCheck } from '../components/icons'
 import { passwordStrength, validateLogin, validateRegister } from '../lib/validation'
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 p-12 text-white lg:flex">
-        <div className="flex items-center gap-2 text-lg font-bold"><span aria-hidden>🎟</span> TicketHive</div>
-        <div>
-          <p className="text-4xl font-bold leading-tight">Your seat at every<br />great event.</p>
-          <p className="mt-4 max-w-md text-indigo-100">Browse concerts, conferences, sports and theatre, book in a few taps, and manage every ticket in one place.</p>
-        </div>
-        <p className="text-sm text-indigo-200">Secure sign-in · Instant confirmation · Free cancellation before the event</p>
-      </div>
+    <div className="grid min-h-screen bg-white lg:grid-cols-[1fr_1.1fr]">
       <div className="flex items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2 text-lg font-bold lg:hidden"><span aria-hidden>🎟</span> TicketHive</div>
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
+          <Logo />
+          <h1 className="mt-10 text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+          <p className="mt-2 text-sm text-slate-600">{subtitle}</p>
           <div className="mt-8">{children}</div>
         </div>
       </div>
+      <aside className="relative hidden overflow-hidden bg-indigo-600 lg:block" aria-hidden>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18),transparent_45%),radial-gradient(circle_at_80%_90%,rgba(15,23,42,0.35),transparent_50%)]" />
+        <div className="relative flex h-full flex-col justify-end p-12 text-white">
+          <p className="max-w-md text-3xl leading-tight font-semibold tracking-tight">Your seat at every great event.</p>
+          <ul className="mt-6 space-y-3 text-sm text-indigo-100">
+            {['Concerts, conferences, sports and theatre in one place', 'Instant confirmation, no paper tickets', 'Free cancellation until the event starts'].map((t) => (
+              <li key={t} className="flex items-center gap-3"><span className="grid size-5 place-items-center rounded-full bg-white/15"><IconCheck size={12} /></span>{t}</li>
+            ))}
+          </ul>
+        </div>
+      </aside>
     </div>
   )
 }
@@ -34,7 +39,7 @@ function PasswordInput(props: { id: string; value: string; onChange: (v: string)
     <div className="relative">
       <input {...errProps(props.id, props.error)} type={show ? 'text' : 'password'} className="input pr-16" value={props.value}
         autoComplete={props.autoComplete} maxLength={128} disabled={props.disabled} onChange={(e) => props.onChange(e.target.value)} />
-      <button type="button" className="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-slate-500 hover:text-slate-800"
+      <button type="button" className="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-slate-600 hover:text-slate-900"
         onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}>
         {show ? 'Hide' : 'Show'}
       </button>
@@ -73,7 +78,7 @@ export function LoginPage() {
   return (
     <AuthShell title="Welcome back" subtitle={<>New here? <Link to="/register" className="font-semibold text-indigo-600 hover:underline">Create an account</Link></>}>
       {sessionEnded && !formError && (
-        <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Your session has ended. Please log in again.</p>
+        <p role="status" className="mb-6 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 ring-inset">Your session has ended. Please log in again.</p>
       )}
       <form onSubmit={submit} noValidate className="space-y-4">
         <Field id="email" label="Email" error={errors.email}>
@@ -83,8 +88,8 @@ export function LoginPage() {
         <Field id="password" label="Password" error={errors.password}>
           <PasswordInput id="password" value={password} onChange={setPassword} error={errors.password} autoComplete="current-password" disabled={busy} />
         </Field>
-        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>}
-        <button type="submit" className="btn-primary w-full py-2.5" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset">{formError}</p>}
+        <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </AuthShell>
   )
@@ -143,8 +148,8 @@ export function RegisterPage() {
         <Field id="confirm" label="Confirm password" error={errors.confirm}>
           <PasswordInput id="confirm" value={v.confirm} onChange={set('confirm')} error={errors.confirm} autoComplete="new-password" disabled={busy} />
         </Field>
-        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>}
-        <button type="submit" className="btn-primary w-full py-2.5" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset">{formError}</p>}
+        <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
       </form>
     </AuthShell>
   )

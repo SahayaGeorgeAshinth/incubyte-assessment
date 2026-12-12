@@ -5,7 +5,8 @@ import { availabilityLabel } from '../components/EventCard'
 import { AddSeatsModal, EventFormModal } from '../components/EventFormModal'
 import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/Toast'
-import { Badge, EmptyState, ErrorState, Spinner } from '../components/ui'
+import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
+import { IconPlus } from '../components/icons'
 import { availability, hasStarted } from '../lib/events'
 import { formatDateTime, formatPrice, titleCase } from '../lib/format'
 import type { EventItem } from '../types'
@@ -74,13 +75,11 @@ export function AdminPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Manage events</h1>
-          <p className="mt-1 text-sm text-slate-600">Create, edit and remove events, and add seats.</p>
-        </div>
-        <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}>+ New event</button>
-      </div>
+      <PageHeader
+        title="Manage events"
+        description="Create, edit and remove events, and add seats."
+        action={<button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}><IconPlus size={16} />New event</button>}
+      />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         {[
@@ -89,15 +88,15 @@ export function AdminPage() {
           { label: 'Seats on sale', value: stats.seats.toLocaleString() },
         ].map((s) => (
           <div key={s.label} className="card p-5">
-            <p className="text-sm text-slate-500">{s.label}</p>
-            <p className="mt-1 text-2xl font-bold">{events ? s.value : '—'}</p>
+            <p className="text-sm font-medium text-slate-600">{s.label}</p>
+            <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{events ? s.value : '—'}</p>
           </div>
         ))}
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label htmlFor="admin-q" className="sr-only">Filter events</label>
-        <input id="admin-q" type="search" className="input max-w-xs" placeholder="Filter by name, code or venue" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input id="admin-q" type="search" className="input sm:max-w-xs" placeholder="Filter by name, code or venue" value={query} onChange={(e) => setQuery(e.target.value)} />
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" className="size-4" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> Show past events
         </label>
@@ -112,7 +111,7 @@ export function AdminPage() {
       ) : (
         <div className="card overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <thead className="bg-slate-50 text-left text-xs font-medium text-slate-600">
               <tr>
                 <th scope="col" className="px-4 py-3">Event</th>
                 <th scope="col" className="px-4 py-3">When</th>
@@ -127,19 +126,19 @@ export function AdminPage() {
                 const label = availabilityLabel(a, e.seatsAvailable)
                 const past = a === 'started'
                 return (
-                  <tr key={e.id} className={past ? 'bg-slate-50/60 text-slate-500' : ''}>
+                  <tr key={e.id} className={past ? 'text-slate-500' : 'hover:bg-slate-50/60'}>
                     <td className="px-4 py-3">
                       <p className="font-medium text-slate-900">{e.name}</p>
                       <p className="text-xs text-slate-500"><span className="font-mono">{e.code}</span> · {titleCase(e.category)} · {e.venue}</p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDateTime(e.dateTime)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{formatPrice(e.price)}</td>
-                    <td className="whitespace-nowrap px-4 py-3"><Badge tone={label.tone}>{past ? 'Ended' : a === 'sold-out' ? 'Sold out' : e.seatsAvailable.toLocaleString()}</Badge></td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatPrice(e.price)}</td>
+                    <td className="whitespace-nowrap px-4 py-3"><Badge tone={label.tone} dot>{past ? 'Ended' : a === 'sold-out' ? 'Sold out' : e.seatsAvailable.toLocaleString()}</Badge></td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex gap-1">
-                        <button type="button" className="btn-ghost px-2 py-1" disabled={past} onClick={() => setSeatsFor(e)} aria-label={`Add seats to ${e.name}`}>+ Seats</button>
-                        <button type="button" className="btn-ghost px-2 py-1" onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
-                        <button type="button" className="btn-ghost px-2 py-1 text-rose-600" onClick={() => setDeleting(e)} aria-label={`Delete ${e.name}`}>Delete</button>
+                        <button type="button" className="btn-ghost px-3" disabled={past} onClick={() => setSeatsFor(e)} aria-label={`Add seats to ${e.name}`}>+ Seats</button>
+                        <button type="button" className="btn-ghost px-3" onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
+                        <button type="button" className="btn-ghost px-3 text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setDeleting(e)} aria-label={`Delete ${e.name}`}>Delete</button>
                       </div>
                     </td>
                   </tr>

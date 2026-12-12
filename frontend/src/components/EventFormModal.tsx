@@ -115,7 +115,7 @@ export function EventFormModal({ open, event, onClose, onSaved }: Props) {
         <Field id="ev-seats" label="Seats available" error={errors.seatsAvailable}>
           <input {...errProps('ev-seats', errors.seatsAvailable)} inputMode="numeric" className="input" value={v.seatsAvailable} onChange={(e) => set('seatsAvailable')(e.target.value)} disabled={busy} />
         </Field>
-        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 sm:col-span-2">{formError}</p>}
+        {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset sm:col-span-2">{formError}</p>}
         <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : event ? 'Save changes' : 'Create event'}</button>

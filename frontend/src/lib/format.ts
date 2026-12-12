@@ -49,3 +49,14 @@ export function relativeTime(iso: string, now: number = Date.now()): string | nu
   if (abs < day) return rtf.format(Math.round(diff / hour), 'hour')
   return rtf.format(Math.round(diff / day), 'day')
 }
+
+const weekdayTime = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+const yearOnly = new Intl.DateTimeFormat(LOCALE, { year: 'numeric' })
+
+/** "Sat, 7:30 pm" (adds the year when it is not the current one); pairs with a date block. */
+export function formatTime(iso: string, now: number = Date.now()): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return 'Time to be announced'
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return sameYear ? weekdayTime.format(d) : `${weekdayTime.format(d)} · ${yearOnly.format(d)}`
+}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { IconX } from './icons'
 
 interface ModalProps {
   open: boolean
@@ -61,13 +62,13 @@ export function Modal({ open, title, onClose, children, busy = false, size = 'md
   if (!open) return null
   const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl' }
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className={`max-h-[92vh] w-full ${widths[size]} overflow-y-auto rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl`}>
+        className={`max-h-[92vh] w-full ${widths[size]} overflow-y-auto rounded-t-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-900/5 sm:rounded-xl`}>
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
-          <button type="button" aria-label="Close" className="btn-ghost -m-2 px-2 py-1" onClick={onClose} disabled={busy}>✕</button>
+          <h2 id={titleId} className="text-lg leading-snug font-semibold text-slate-900">{title}</h2>
+          <button type="button" aria-label="Close" className="btn-ghost -mt-2 -mr-2 w-10 px-0" onClick={onClose} disabled={busy}><IconX size={18} /></button>
         </div>
         {children}
       </div>

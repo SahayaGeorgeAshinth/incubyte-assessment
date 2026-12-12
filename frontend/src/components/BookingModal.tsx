@@ -5,6 +5,8 @@ import type { Booking, EventItem } from '../types'
 import { maxTicketsFor, totalFor, validateTickets } from '../lib/events'
 import { formatDateTime, formatMoney } from '../lib/format'
 import { Modal } from './Modal'
+import { DateBlock } from './EventCard'
+import { IconMinus, IconPlus } from './icons'
 
 interface Props {
   event: EventItem | null
@@ -58,27 +60,33 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
   }
 
   return (
-    <Modal open title={`Book: ${event.name}`} onClose={onClose} busy={busy}>
-      <p className="text-sm text-slate-600">{formatDateTime(event.dateTime)} · {event.venue}</p>
+    <Modal open title={event.name} onClose={onClose} busy={busy}>
+      <div className="flex gap-3 rounded-lg bg-slate-50 p-3">
+        <DateBlock iso={event.dateTime} />
+        <div className="min-w-0 text-sm">
+          <p className="font-medium text-slate-900">{formatDateTime(event.dateTime)}</p>
+          <p className="truncate text-slate-600">{event.venue}</p>
+        </div>
+      </div>
       <form onSubmit={submit} className="mt-5 space-y-5" noValidate>
         <div>
           <label htmlFor="tickets" className="label">Tickets</label>
           <div className="flex items-center gap-2">
-            <button type="button" className="btn-secondary px-3" aria-label="Fewer tickets" onClick={() => step(-1)} disabled={busy || n <= 1}>−</button>
-            <input id="tickets" className="input w-24 text-center text-lg font-semibold" inputMode="numeric" value={qty}
+            <button type="button" className="btn-secondary w-11 px-0" aria-label="Fewer tickets" onClick={() => step(-1)} disabled={busy || n <= 1}><IconMinus size={16} /></button>
+            <input id="tickets" className="input w-20 text-center text-base font-semibold tabular-nums" inputMode="numeric" value={qty}
               aria-invalid={error || validation ? true : undefined} aria-describedby="tickets-help"
               onChange={(e) => { setQty(e.target.value.replace(/[^\d]/g, '').slice(0, 6)); setError(null) }} disabled={busy} />
-            <button type="button" className="btn-secondary px-3" aria-label="More tickets" onClick={() => step(1)} disabled={busy || n >= max}>+</button>
+            <button type="button" className="btn-secondary w-11 px-0" aria-label="More tickets" onClick={() => step(1)} disabled={busy || n >= max}><IconPlus size={16} /></button>
           </div>
           <p id="tickets-help" className="mt-1 text-xs text-slate-500">
             {event.seatsAvailable} seat{event.seatsAvailable === 1 ? '' : 's'} left · up to {max} per booking
           </p>
         </div>
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
+        <div className="flex items-center justify-between border-t border-slate-200 pt-4">
           <span className="text-sm text-slate-600">{/^\d+$/.test(qty) && n > 0 ? `${n} × ${formatMoney(event.price)}` : 'Total'}</span>
-          <span className="text-xl font-bold" data-testid="booking-total">{total === null ? '—' : formatMoney(total)}</span>
+          <span className="text-xl font-semibold tabular-nums" data-testid="booking-total">{total === null ? '—' : formatMoney(total)}</span>
         </div>
-        {(error || (qty !== '' && validation)) && <p role="alert" className="text-sm text-rose-600">{error ?? validation}</p>}
+        {(error || (qty !== '' && validation)) && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error ?? validation}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="submit" className="btn-primary" disabled={busy || !!validation}>{busy ? 'Booking…' : 'Confirm booking'}</button>

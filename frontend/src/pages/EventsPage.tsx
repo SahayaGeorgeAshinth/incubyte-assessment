@@ -5,9 +5,10 @@ import { errorMessage } from '../api/client'
 import { BookingModal } from '../components/BookingModal'
 import { EventCard } from '../components/EventCard'
 import { useToast } from '../components/Toast'
-import { EmptyState, ErrorState, SkeletonGrid } from '../components/ui'
+import { EmptyState, ErrorState, PageHeader, SkeletonGrid } from '../components/ui'
+import { IconSearch, IconSliders, IconX } from '../components/icons'
 import { activeFilterCount, EMPTY_FILTERS, filtersFromParams, filtersToParams, sortEvents, toApiFilters, validateFilters, type FilterForm, type SortKey } from '../lib/filters'
-import { titleCase } from '../lib/format'
+import { formatMoney, titleCase } from '../lib/format'
 import { useDebounced } from '../lib/useDebounced'
 import { CATEGORIES, type EventItem } from '../types'
 
@@ -56,27 +57,31 @@ export function EventsPage() {
   const refresh = useCallback(() => setReload((r) => r + 1), [])
   const update = <K extends keyof FilterForm>(key: K, value: FilterForm[K]) => setForm((f) => ({ ...f, [key]: value }))
   const count = activeFilterCount(form)
+  const extraCount = count - (form.name.trim() ? 1 : 0)
+  const chips = filterChips(form, setForm)
   const sorted = useMemo(() => (events ? sortEvents(events, sort) : null), [events, sort])
   const loading = events === null && !error
 
   return (
     <div>
-      <section className="mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-500 to-violet-500 px-6 py-10 text-white sm:px-10">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Find your next event</h1>
-        <p className="mt-2 max-w-xl text-indigo-100">Concerts, conferences, sports and theatre. Pick your seats in seconds.</p>
-        <div className="mt-6 flex max-w-2xl flex-col gap-2 sm:flex-row">
+      <PageHeader title="Find your next event" description="Concerts, conferences, sports and theatre. Book in a few taps." />
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="relative flex-1">
           <label htmlFor="q" className="sr-only">Search events by name</label>
-          <input id="q" type="search" placeholder="Search by event name…" className="input flex-1 border-0 py-3 text-base text-slate-900"
+          <IconSearch size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
+          <input id="q" type="search" placeholder="Search by event name" className="input pl-10"
             value={form.name} onChange={(e) => update('name', e.target.value)} maxLength={100} />
-          <button type="button" className="btn bg-white/15 py-3 text-white ring-1 ring-white/30 hover:bg-white/25" aria-expanded={showFilters} aria-controls="filters"
-            onClick={() => setShowFilters((s) => !s)}>
-            Filters{count > (form.name ? 1 : 0) ? ` (${count - (form.name ? 1 : 0)})` : ''}
-          </button>
         </div>
-      </section>
+        <button type="button" className={showFilters ? 'btn-secondary bg-slate-100' : 'btn-secondary'} aria-expanded={showFilters} aria-controls="filters"
+          onClick={() => setShowFilters((s) => !s)}>
+          <IconSliders size={16} />
+          Filters{extraCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-indigo-600 text-[11px] text-white tabular-nums">{extraCount}</span>}
+        </button>
+      </div>
 
       {showFilters && (
-        <section id="filters" aria-label="Filters" className="card mb-6 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <section id="filters" aria-label="Filters" className="card mt-3 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="f-venue" className="label">Venue</label>
             <input id="f-venue" className="input" value={form.venue} maxLength={100} onChange={(e) => update('venue', e.target.value)} placeholder="Any venue" />
@@ -91,22 +96,22 @@ export function EventsPage() {
           <div>
             <label htmlFor="f-from" className="label">From</label>
             <input id="f-from" type="date" className="input" value={form.from} onChange={(e) => update('from', e.target.value)} aria-invalid={errors.from ? true : undefined} />
-            {errors.from && <p className="mt-1 text-xs text-rose-600">{errors.from}</p>}
+            {errors.from && <p className="mt-1.5 text-xs text-rose-700">{errors.from}</p>}
           </div>
           <div>
             <label htmlFor="f-to" className="label">To</label>
             <input id="f-to" type="date" className="input" value={form.to} min={form.from || undefined} onChange={(e) => update('to', e.target.value)} aria-invalid={errors.to ? true : undefined} />
-            {errors.to && <p className="mt-1 text-xs text-rose-600">{errors.to}</p>}
+            {errors.to && <p className="mt-1.5 text-xs text-rose-700">{errors.to}</p>}
           </div>
           <div>
             <label htmlFor="f-min" className="label">Min price</label>
             <input id="f-min" inputMode="decimal" className="input" value={form.minPrice} placeholder="0" onChange={(e) => update('minPrice', e.target.value)} aria-invalid={errors.minPrice ? true : undefined} />
-            {errors.minPrice && <p className="mt-1 text-xs text-rose-600">{errors.minPrice}</p>}
+            {errors.minPrice && <p className="mt-1.5 text-xs text-rose-700">{errors.minPrice}</p>}
           </div>
           <div>
             <label htmlFor="f-max" className="label">Max price</label>
             <input id="f-max" inputMode="decimal" className="input" value={form.maxPrice} placeholder="Any" onChange={(e) => update('maxPrice', e.target.value)} aria-invalid={errors.maxPrice ? true : undefined} />
-            {errors.maxPrice && <p className="mt-1 text-xs text-rose-600">{errors.maxPrice}</p>}
+            {errors.maxPrice && <p className="mt-1.5 text-xs text-rose-700">{errors.maxPrice}</p>}
           </div>
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
             <input type="checkbox" className="size-4 rounded border-slate-300 text-indigo-600" checked={form.includePast} onChange={(e) => update('includePast', e.target.checked)} />
@@ -118,13 +123,26 @@ export function EventsPage() {
         </section>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-600" aria-live="polite">
+      {chips.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Active filters">
+          {chips.map((c) => (
+            <li key={c.key}>
+              <button type="button" onClick={c.clear} aria-label={`Remove filter ${c.label}`}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white py-1 pr-2 pl-3 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50">
+                {c.label}<IconX size={14} className="text-slate-500" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-700" aria-live="polite">
           {sorted ? `${sorted.length} event${sorted.length === 1 ? '' : 's'}` : ''}
         </p>
         <div className="flex items-center gap-2">
           <label htmlFor="sort" className="text-sm text-slate-600">Sort</label>
-          <select id="sort" className="input w-auto py-1.5" value={sort}
+          <select id="sort" className="input w-auto" value={sort}
             onChange={(e) => setParams(filtersToParams(debounced, e.target.value as SortKey), { replace: true })}>
             {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
@@ -143,7 +161,7 @@ export function EventsPage() {
           <EmptyState title="No upcoming events yet" body="New events appear here as soon as they are announced. Check back soon." />
         )
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {sorted!.map((ev) => <EventCard key={ev.id} event={ev} onBook={setBooking} />)}
         </div>
       )}
@@ -160,4 +178,25 @@ export function EventsPage() {
       />
     </div>
   )
+}
+
+const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+
+/** Removable chips for every active filter except the name search (it has its own box). */
+function filterChips(f: FilterForm, set: (u: (f: FilterForm) => FilterForm) => void) {
+  const clear = (...keys: (keyof FilterForm)[]) => () => set((s) => ({ ...s, ...Object.fromEntries(keys.map((k) => [k, EMPTY_FILTERS[k]])) }))
+  const out: { key: string; label: string; clear: () => void }[] = []
+  if (f.venue.trim()) out.push({ key: 'venue', label: `Venue: ${f.venue.trim()}`, clear: clear('venue') })
+  if (f.category) out.push({ key: 'category', label: titleCase(f.category), clear: clear('category') })
+  if (f.from || f.to) {
+    const label = f.from && f.to ? `${fmtDay(f.from)} – ${fmtDay(f.to)}` : f.from ? `From ${fmtDay(f.from)}` : `Until ${fmtDay(f.to)}`
+    out.push({ key: 'dates', label, clear: clear('from', 'to') })
+  }
+  if (f.minPrice.trim() || f.maxPrice.trim()) {
+    const m = (v: string) => formatMoney(Number(v))
+    const label = f.minPrice && f.maxPrice ? `${m(f.minPrice)} – ${m(f.maxPrice)}` : f.minPrice ? `From ${m(f.minPrice)}` : `Up to ${m(f.maxPrice)}`
+    out.push({ key: 'price', label, clear: clear('minPrice', 'maxPrice') })
+  }
+  if (f.includePast) out.push({ key: 'past', label: 'Including past', clear: clear('includePast') })
+  return out
 }
