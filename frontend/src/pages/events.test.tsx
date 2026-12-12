@@ -73,6 +73,19 @@ describe('events dashboard', () => {
     await waitFor(() => expect(screen.getByLabelText('Category')).toHaveValue(''))
   })
 
+  it('shows removable chips for active filters', async () => {
+    signIn()
+    const urls: string[] = []
+    mockApi({ ...me, 'GET /events': { body: [] }, 'GET /events/search': ({ path }) => { urls.push(path); return { body: [] } } })
+    renderApp('/?category=THEATRE&venue=Prithvi')
+    const chips = await screen.findByRole('list', { name: 'Active filters' })
+    expect(within(chips).getAllByRole('button')).toHaveLength(2)
+    await userEvent.click(within(chips).getByRole('button', { name: 'Remove filter Theatre' }))
+    await waitFor(() => expect(urls.at(-1)).toBe('/events/search?venue=Prithvi'))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Venue: Prithvi' }))
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Active filters' })).not.toBeInTheDocument())
+  })
+
   it('restores filters from the URL', async () => {
     signIn()
     const urls: string[] = []

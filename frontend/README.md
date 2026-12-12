@@ -14,7 +14,7 @@ npm run dev                 # http://localhost:5173
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on port 5173 |
-| `npm test` | Vitest + Testing Library (107 tests) |
+| `npm test` | Vitest + Testing Library (108 tests) |
 | `npm run coverage` | Tests with V8 coverage (~91% lines) |
 | `npm run typecheck` | `tsc -b` |
 | `npm run build` | Type-check and production build to `dist/` |
@@ -38,6 +38,21 @@ npm run dev                 # http://localhost:5173
 - **Accessibility and responsiveness**: labelled inputs with linked error messages, focus-trapped modals
   with Escape to close and an inert background, skip link, keyboard-friendly tabs, mobile menu and
   bottom-sheet dialogs.
+
+## Design principles
+
+- **One accent colour** (indigo) reserved for primary actions; neutral slate for everything else; green,
+  amber and red only for status (seats left, low, sold out, cancelled).
+- **Contrast**: body and helper text is slate-500 or darker on white (WCAG AA, 4.5:1 or better).
+- **Type and spacing**: Inter, a small type scale (12/14/16/18/24/30px), tabular numbers for prices and
+  counts, spacing on a 4/8px grid.
+- **Touch targets**: buttons and inputs are 44px tall on touch screens, 40px on desktop.
+- **Hierarchy**: one primary button per card; a calendar-style date block makes dates scannable.
+- **Consistent icons**: a single outline SVG icon set instead of emoji, which render differently per OS.
+- **Recognition over recall**: active filters show as removable chips; filters also live in the URL.
+- **Feedback**: skeletons while loading, toasts on success, inline field errors, empty and error states
+  with a next step.
+- **Motion** is minimal and respects `prefers-reduced-motion`.
 
 ## Structure
 

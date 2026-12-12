@@ -110,7 +110,7 @@ describe('admin', () => {
       },
     })
     renderApp('/admin')
-    await userEvent.click(await screen.findByRole('button', { name: '+ New event' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New event' }))
     const dialog = screen.getByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create event' }))
     expect(within(dialog).getByText('Event code is required.')).toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('admin', () => {
     await userEvent.type(within(dialog).getByLabelText('Ticket price'), '499.5')
     await userEvent.type(within(dialog).getByLabelText('Seats available'), '200')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create event' }))
-    expect(await within(dialog).findByText('Event code already exists', { selector: 'p.text-sm.text-rose-600' })).toBeInTheDocument()
+    expect(await within(dialog).findByText('Event code already exists', { selector: '#ev-code-error' })).toBeInTheDocument()
 
     await userEvent.clear(within(dialog).getByLabelText('Event code'))
     await userEvent.type(within(dialog).getByLabelText('Event code'), 'rock-28')

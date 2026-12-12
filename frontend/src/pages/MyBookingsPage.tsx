@@ -4,7 +4,9 @@ import { bookingsApi } from '../api'
 import { errorMessage } from '../api/client'
 import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/Toast'
-import { Badge, EmptyState, ErrorState, SkeletonGrid } from '../components/ui'
+import { Badge, EmptyState, ErrorState, PageHeader, SkeletonGrid } from '../components/ui'
+import { DateBlock } from '../components/EventCard'
+import { IconPin } from '../components/icons'
 import { canCancel, hasStarted } from '../lib/events'
 import { formatDateTime, formatMoney, titleCase } from '../lib/format'
 import type { Booking } from '../types'
@@ -71,20 +73,18 @@ export function MyBookingsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">My bookings</h1>
-          {bookings && <p className="mt-1 text-sm text-slate-600">{groups.upcoming.length} upcoming · {formatMoney(spent)} on active bookings</p>}
-        </div>
-        <Link to="/" className="btn-secondary">Browse events</Link>
-      </div>
+      <PageHeader
+        title="My bookings"
+        description={bookings ? `${groups.upcoming.length} upcoming · ${formatMoney(spent)} in confirmed bookings` : undefined}
+        action={<Link to="/" className="btn-secondary">Browse events</Link>}
+      />
 
-      <div role="tablist" aria-label="Booking status" className="mb-6 inline-flex rounded-xl bg-slate-100 p-1">
+      <div role="tablist" aria-label="Booking status" className="mb-6 inline-flex rounded-lg bg-slate-100 p-1">
         {tabs.map((t) => (
           <button key={t.key} role="tab" type="button" aria-selected={tab === t.key}
-            className={`rounded-lg px-4 py-1.5 text-sm font-medium ${tab === t.key ? 'bg-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`min-h-9 rounded-md px-4 text-sm font-medium transition-colors ${tab === t.key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             onClick={() => setTab(t.key)}>
-            {t.label} <span className="text-slate-400">{bookings ? groups[t.key].length : ''}</span>
+            {t.label} <span className="ml-1 text-slate-500 tabular-nums">{bookings ? groups[t.key].length : ''}</span>
           </button>
         ))}
       </div>
@@ -105,24 +105,26 @@ export function MyBookingsPage() {
             const cancellable = canCancel(b)
             return (
               <li key={b.id} className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate font-semibold">{b.event.name}</h3>
-                    {b.status === 'CANCELLED' ? <Badge tone="rose">Cancelled</Badge> : hasStarted(b.event) ? <Badge>Attended</Badge> : <Badge tone="green">Confirmed</Badge>}
-                    <Badge tone="indigo">{titleCase(b.event.category)}</Badge>
+                <div className="flex min-w-0 flex-1 gap-4">
+                  <DateBlock iso={b.event.dateTime} muted={b.status === 'CANCELLED' || hasStarted(b.event)} />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate font-semibold text-slate-900">{b.event.name}</h3>
+                      {b.status === 'CANCELLED' ? <Badge tone="rose" dot>Cancelled</Badge> : hasStarted(b.event) ? <Badge dot>Attended</Badge> : <Badge tone="green" dot>Confirmed</Badge>}
+                    </div>
+                    <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600"><IconPin size={15} className="shrink-0 text-slate-400" /><span className="truncate">{b.event.venue}</span></p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {titleCase(b.event.category)} · Ref {b.id.slice(0, 8).toUpperCase()} · Booked {formatDateTime(b.bookedAt)}{b.cancelledAt ? ` · Cancelled ${formatDateTime(b.cancelledAt)}` : ''}
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-slate-600">📅 {formatDateTime(b.event.dateTime)} · 📍 {b.event.venue}</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Booked {formatDateTime(b.bookedAt)}{b.cancelledAt ? ` · cancelled ${formatDateTime(b.cancelledAt)}` : ''} · Ref {b.id.slice(0, 8).toUpperCase()}
-                  </p>
                 </div>
-                <div className="flex items-center justify-between gap-6 sm:justify-end">
-                  <div className="text-right">
-                    <p className="text-sm text-slate-500">{b.tickets} ticket{b.tickets === 1 ? '' : 's'}</p>
-                    <p className="text-lg font-bold">{formatMoney(b.totalPrice)}</p>
+                <div className="flex items-center justify-between gap-6 border-t border-slate-100 pt-4 sm:justify-end sm:border-0 sm:pt-0">
+                  <div className="sm:text-right">
+                    <p className="text-lg font-semibold text-slate-900 tabular-nums">{formatMoney(b.totalPrice)}</p>
+                    <p className="text-xs text-slate-500">{b.tickets} ticket{b.tickets === 1 ? '' : 's'}</p>
                   </div>
                   {b.status === 'CONFIRMED' && (
-                    <button type="button" className="btn-secondary text-rose-700" disabled={!cancellable}
+                    <button type="button" className="btn-secondary" disabled={!cancellable}
                       title={cancellable ? undefined : 'Bookings can only be cancelled before the event starts'}
                       onClick={() => setTarget(b)} aria-label={`Cancel booking for ${b.event.name}`}>
                       Cancel
