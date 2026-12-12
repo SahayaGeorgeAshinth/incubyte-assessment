@@ -6,6 +6,7 @@ import { prisma } from './lib/prisma';
 import { adminRouter } from './modules/admin/admin.routes';
 import { StatsService } from './modules/admin/stats.service';
 import { authenticate, requireRole } from './middleware/auth';
+import { RateLimitConfig, rateLimiter, securityHeaders } from './middleware/security';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
@@ -20,6 +21,7 @@ export interface AppDependencies {
   db: PrismaClient;
   hasher: PasswordHasher;
   tokens: TokenService;
+  rateLimits: RateLimitConfig;
 }
 
 /**
@@ -31,6 +33,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     db: prisma,
     hasher: new BcryptPasswordHasher(),
     tokens: new TokenService(),
+    rateLimits: env.rateLimits,
     ...overrides,
   };
   const requireAuth = authenticate(deps.db, deps.tokens);
@@ -38,7 +41,12 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
 
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', env.trustProxy);
+  app.use(securityHeaders());
   app.use(cors({ origin: env.corsOrigins }));
+  app.use('/api', rateLimiter(deps.rateLimits.api));
+  const authLimiter = rateLimiter(deps.rateLimits.auth);
+  app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {

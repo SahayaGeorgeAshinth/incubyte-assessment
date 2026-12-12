@@ -29,6 +29,22 @@ export const env = {
   get jwtExpiresIn(): string {
     return process.env.JWT_EXPIRES_IN ?? '1h';
   },
+  get rateLimits(): { auth: { limit: number; windowMs: number }; api: { limit: number; windowMs: number } } {
+    return {
+      auth: {
+        limit: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 20),
+        windowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000),
+      },
+      api: {
+        limit: Number(process.env.API_RATE_LIMIT_MAX ?? 300),
+        windowMs: Number(process.env.API_RATE_LIMIT_WINDOW_MS ?? 60 * 1000),
+      },
+    };
+  },
+  /** Number of reverse-proxy hops to trust for the client IP (e.g. 1 behind a load balancer). */
+  get trustProxy(): number {
+    return Number(process.env.TRUST_PROXY ?? 0);
+  },
   get corsOrigins(): string[] {
     return (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
       .split(',')
