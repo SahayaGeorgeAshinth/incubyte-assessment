@@ -26,7 +26,7 @@ Everyone who registers through the API is a regular user; there is no way to sel
 
 ```bash
 createdb booking_test         # once; connection string lives in .env.test
-npm test                      # 134 tests, runs migrations on the test DB first
+npm test                      # 154 tests, runs migrations on the test DB first
 npm run test:coverage         # coverage report in coverage/
 ```
 
@@ -59,9 +59,16 @@ everything except register, login and health needs `Authorization: Bearer <token
 | POST | `/events/:id/book` | user |
 | GET | `/bookings/me` | user |
 | POST | `/bookings/:id/cancel` | booking owner |
+| GET | `/admin/stats` (seats sold, revenue, occupancy) | admin |
+
+Interactive docs: Swagger UI at `/api/docs`, raw OpenAPI 3 at `/api/openapi.json`.
 
 Errors always look like `{ "error": "message", "details"?: [{ "path", "message" }] }` with
-400 / 401 / 403 / 404 / 409 / 413 / 500.
+400 / 401 / 403 / 404 / 409 / 413 / 429 / 500.
+
+Rate limits (per IP, configurable): `AUTH_RATE_LIMIT_MAX` login/register attempts per
+`AUTH_RATE_LIMIT_WINDOW_MS` (default 20 per 15 min) and `API_RATE_LIMIT_MAX` per `API_RATE_LIMIT_WINDOW_MS` for
+all `/api` routes (default 300 per minute). Set `TRUST_PROXY=1` behind a reverse proxy so the real client IP is used.
 
 ## Design
 
