@@ -133,27 +133,14 @@ frontend features (the sales dashboard) follow red/green.
 
 ## My AI Usage
 
-I used **Claude (Anthropic, model Claude Opus 5.5) through Claude Code** throughout this project. Every commit
-that AI helped write carries a `Co-Authored-By: Claude` trailer, and the unedited chat exports are in
-[`prompts/`](prompts/).
+**Tools:** I used only Claude Code (Anthropic's Claude) for development. Every commit it helped with carries a `Co-Authored-By: Claude` trailer, and the unedited chat exports are in [`prompts/`](prompts/).
 
 **How I used it**
 
-- **Reading the brief**: Claude summarised the PDF into a requirements checklist that I used to plan the work.
-- **Backend**: I worked with Claude to write the failing tests first for each feature (auth, events, search,
-  booking, cancellation), then the implementation, then refactors. I asked it to hunt for edge cases, which led to
-  fixes such as LIKE wildcard escaping in search and equal login timing.
-- **Frontend**: Claude generated the React pages, API client and pure validation helpers along with their tests,
-  against an API contract written by the backend session.
-- **Extras**: Claude added the admin sales dashboard (API and page, test-first), concurrency stress tests, Helmet
-  and rate limiting, the OpenAPI document, Docker Compose, the CI workflow and this README. Running the stack in
-  Docker exposed a real bug: `dotenv` was a dev dependency, so the production image crashed at startup. It is now
-  fixed.
+- I decided on the features, system design, security requirements and development flow, and guided Claude to implement them step by step.
+- Each backend feature was built test first: a failing test, then the code to pass it, then a refactor.
+- I focused my reviews on the booking logic, security, database consistency and edge cases, to make sure everything worked as expected.
 
-**What I did myself**: chose the stack and scope, reviewed the generated code and tests, ran the app end to end,
-and decided which suggestions to keep.
+**Why this stack:** I chose Node.js, PostgreSQL and React because they are reliable, scalable and easy to work with, especially for applications that handle many users at the same time.
 
-**Reflection**: AI made it fast to produce thorough test suites and to think through edge cases I might have
-missed, especially concurrency. It worked best when I insisted on tests first, because a failing test made each
-generated change easy to verify. I still had to check its output: the Docker run caught a dependency mistake
-that the test suite could not.
+**Reflection:** I learned how important it is to give AI clear instructions, to test its code properly and never to trust AI-generated code blindly. Next time, I would plan the edge cases earlier.
