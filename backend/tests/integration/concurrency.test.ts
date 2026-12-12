@@ -21,11 +21,19 @@ beforeEach(async () => {
 afterAll(() => testDb.$disconnect());
 
 const book = (user: TestUser, eventId: string, tickets: number) =>
-  request(app).post(`/api/events/${eventId}/book`).set(...bearer(user.token)).send({ tickets });
+  request(app)
+    .post(`/api/events/${eventId}/book`)
+    .set(...bearer(user.token))
+    .send({ tickets });
 const cancel = (user: TestUser, bookingId: string) =>
-  request(app).post(`/api/bookings/${bookingId}/cancel`).set(...bearer(user.token));
+  request(app)
+    .post(`/api/bookings/${bookingId}/cancel`)
+    .set(...bearer(user.token));
 const addSeats = (eventId: string, seats: number) =>
-  request(app).post(`/api/events/${eventId}/add-seats`).set(...bearer(admin.token)).send({ seats });
+  request(app)
+    .post(`/api/events/${eventId}/add-seats`)
+    .set(...bearer(admin.token))
+    .send({ seats });
 
 async function inventory(eventId: string) {
   const event = await testDb.event.findUniqueOrThrow({ where: { id: eventId } });
@@ -56,7 +64,9 @@ describe('seat inventory under concurrent load', () => {
   it('sells out exactly when demand exceeds supply by single tickets', async () => {
     const event = await insertEvent({ seatsAvailable: 10 });
 
-    const results = await Promise.all(Array.from({ length: 40 }, (_, i) => book(users[i % users.length], event.id, 1)));
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => book(users[i % users.length], event.id, 1)),
+    );
 
     expect(results.filter((r) => r.status === 201)).toHaveLength(10);
     expect(await inventory(event.id)).toEqual({ available: 0, sold: 10 });

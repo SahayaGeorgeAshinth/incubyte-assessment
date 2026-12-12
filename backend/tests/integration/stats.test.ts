@@ -56,7 +56,13 @@ describe('GET /api/admin/stats', () => {
     const event = await insertEvent({ code: 'ROCK', name: 'Rock Night', price: 25, seatsAvailable: 4 });
     await insertBooking({ userId: alice.id, eventId: event.id, tickets: 4, unitPrice: 20 });
     await insertBooking({ userId: alice.id, eventId: event.id, tickets: 2, unitPrice: 25 });
-    await insertBooking({ userId: alice.id, eventId: event.id, tickets: 3, unitPrice: 25, status: 'CANCELLED' });
+    await insertBooking({
+      userId: alice.id,
+      eventId: event.id,
+      tickets: 3,
+      unitPrice: 25,
+      status: 'CANCELLED',
+    });
 
     const res = await getStats(admin);
 
@@ -80,7 +86,11 @@ describe('GET /api/admin/stats', () => {
   });
 
   it('aggregates totals across all events and counts only future ones as upcoming', async () => {
-    const past = await insertEvent({ dateTime: new Date(Date.now() - 86_400_000), price: 10, seatsAvailable: 0 });
+    const past = await insertEvent({
+      dateTime: new Date(Date.now() - 86_400_000),
+      price: 10,
+      seatsAvailable: 0,
+    });
     const future = await insertEvent({ price: 15.5, seatsAvailable: 7 });
     await insertBooking({ userId: alice.id, eventId: past.id, tickets: 5, unitPrice: 10 });
     await insertBooking({ userId: alice.id, eventId: future.id, tickets: 3, unitPrice: 15.5 });
@@ -104,7 +114,9 @@ describe('GET /api/admin/stats', () => {
 
     const res = await getStats(admin);
 
-    expect(res.body.events[0]).toEqual(expect.objectContaining({ capacity: 0, occupancyRate: 0, seatsSold: 0 }));
+    expect(res.body.events[0]).toEqual(
+      expect.objectContaining({ capacity: 0, occupancyRate: 0, seatsSold: 0 }),
+    );
     expect(res.body.totals.occupancyRate).toBe(0);
   });
 
