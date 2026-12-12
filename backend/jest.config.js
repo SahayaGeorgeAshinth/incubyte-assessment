@@ -8,5 +8,5 @@ module.exports = {
   setupFiles: ['<rootDir>/tests/setup/env.ts'],
   globalSetup: '<rootDir>/tests/setup/globalSetup.ts',
   collectCoverageFrom: ['src/**/*.ts', '!src/server.ts'],
-  coverageReporters: ['text', 'text-summary', 'lcov', 'html'],
+  coverageReporters: ['text', 'text-summary', 'lcov', 'html', 'json-summary'],
 };

@@ -1,0 +1,382 @@
+import { MAX_TICKETS_PER_BOOKING } from '../modules/bookings/booking.schemas';
+import { MAX_PRICE, MAX_SEATS_PER_REQUEST } from '../modules/events/event.schemas';
+
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const json = (schema: object) => ({ 'application/json': { schema } });
+const error = (description: string) => ({ description, content: json(ref('Error')) });
+const idParam = (what: string) => ({
+  name: 'id',
+  in: 'path',
+  required: true,
+  description: `${what} id`,
+  schema: { type: 'string', format: 'uuid' },
+});
+
+const R = {
+  400: error('Validation failed'),
+  401: error('Missing, invalid or expired token'),
+  403: error('Authenticated but not allowed'),
+  404: error('Not found'),
+  409: error('Conflicts with current state'),
+  429: error('Rate limited'),
+};
+
+const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'OTHER'];
+const eventInput = {
+  code: {
+    type: 'string',
+    pattern: '^[A-Za-z0-9-]{3,20}$',
+    example: 'ROCK-2027',
+    description: '3-20 letters, digits or hyphens; trimmed, upper-cased, unique case-insensitively',
+  },
+  name: { type: 'string', minLength: 1, maxLength: 200, example: 'Rock Night' },
+  venue: { type: 'string', minLength: 1, maxLength: 200, example: 'City Arena' },
+  category: { type: 'string', enum: CATEGORIES, description: 'Case-insensitive on input' },
+  dateTime: { type: 'string', format: 'date-time', description: 'Must be in the future' },
+  price: { type: 'number', minimum: 0, maximum: MAX_PRICE, multipleOf: 0.01, example: 49.99 },
+  seatsAvailable: { type: 'integer', minimum: 0, maximum: 1_000_000, example: 100 },
+};
+
+/** Hand-written OpenAPI 3.0 description of the API; a test keeps it in sync with the routes. */
+export const openApiDocument = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Event Ticket Booking API',
+    version: '1.0.0',
+    description:
+      'Book tickets for upcoming events. Seat changes are atomic, so concurrent requests can never oversell. ' +
+      'Use **Authorize** with the token from `/auth/login` to try protected endpoints.',
+  },
+  servers: [{ url: '/api' }],
+  tags: [{ name: 'Health' }, { name: 'Auth' }, { name: 'Events' }, { name: 'Bookings' }, { name: 'Admin' }],
+  security: [{ bearerAuth: [] }],
+  components: {
+    securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+    schemas: {
+      Error: {
+        type: 'object',
+        required: ['error'],
+        properties: {
+          error: { type: 'string' },
+          details: {
+            type: 'array',
+            items: { type: 'object', properties: { path: { type: 'string' }, message: { type: 'string' } } },
+          },
+        },
+      },
+      User: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          name: { type: 'string' },
+          email: { type: 'string', format: 'email' },
+          role: { type: 'string', enum: ['USER', 'ADMIN'] },
+        },
+      },
+      AuthResponse: { type: 'object', properties: { token: { type: 'string' }, user: ref('User') } },
+      Event: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          ...eventInput,
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      EventInput: { type: 'object', required: Object.keys(eventInput), properties: eventInput },
+      EventUpdate: { type: 'object', minProperties: 1, properties: eventInput },
+      Booking: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          userId: { type: 'string', format: 'uuid' },
+          eventId: { type: 'string', format: 'uuid' },
+          tickets: { type: 'integer' },
+          unitPrice: { type: 'number', description: 'Ticket price at booking time' },
+          totalPrice: { type: 'number' },
+          status: { type: 'string', enum: ['CONFIRMED', 'CANCELLED'] },
+          bookedAt: { type: 'string', format: 'date-time' },
+          cancelledAt: { type: 'string', format: 'date-time', nullable: true },
+          event: ref('Event'),
+        },
+      },
+      EventStats: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          code: { type: 'string' },
+          name: { type: 'string' },
+          dateTime: { type: 'string', format: 'date-time' },
+          price: { type: 'number' },
+          seatsSold: { type: 'integer' },
+          seatsAvailable: { type: 'integer' },
+          capacity: { type: 'integer', description: 'seatsSold + seatsAvailable' },
+          occupancyRate: { type: 'number', minimum: 0, maximum: 1 },
+          revenue: { type: 'number' },
+          confirmedBookings: { type: 'integer' },
+          cancelledBookings: { type: 'integer' },
+        },
+      },
+      AdminStats: {
+        type: 'object',
+        properties: {
+          totals: {
+            type: 'object',
+            properties: {
+              events: { type: 'integer' },
+              upcomingEvents: { type: 'integer' },
+              ticketsSold: { type: 'integer' },
+              seatsAvailable: { type: 'integer' },
+              revenue: { type: 'number' },
+              confirmedBookings: { type: 'integer' },
+              cancelledBookings: { type: 'integer' },
+              occupancyRate: { type: 'number', minimum: 0, maximum: 1 },
+            },
+          },
+          events: { type: 'array', items: ref('EventStats') },
+        },
+      },
+    },
+  },
+  paths: {
+    '/health': {
+      get: {
+        tags: ['Health'],
+        summary: 'Liveness check',
+        security: [],
+        responses: {
+          200: {
+            description: 'OK',
+            content: json({ type: 'object', properties: { status: { type: 'string', example: 'ok' } } }),
+          },
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Register a new user (role USER)',
+        security: [],
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['name', 'email', 'password'],
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100 },
+              email: { type: 'string', format: 'email' },
+              password: {
+                type: 'string',
+                minLength: 8,
+                maxLength: 72,
+                description: 'At least one letter and one digit',
+              },
+            },
+          }),
+        },
+        responses: {
+          201: { description: 'Registered', content: json(ref('AuthResponse')) },
+          400: R[400],
+          409: error('Email already registered'),
+          429: R[429],
+        },
+      },
+    },
+    '/auth/login': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Log in and receive a JWT',
+        security: [],
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['email', 'password'],
+            properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } },
+          }),
+        },
+        responses: {
+          200: { description: 'Logged in', content: json(ref('AuthResponse')) },
+          400: R[400],
+          401: error('Invalid email or password'),
+          429: R[429],
+        },
+      },
+    },
+    '/auth/me': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Current user',
+        responses: {
+          200: { description: 'OK', content: json({ type: 'object', properties: { user: ref('User') } }) },
+          401: R[401],
+        },
+      },
+    },
+    '/events': {
+      get: {
+        tags: ['Events'],
+        summary: 'List upcoming events, soonest first',
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('Event') }) },
+          401: R[401],
+        },
+      },
+      post: {
+        tags: ['Events'],
+        summary: 'Create an event (admin)',
+        requestBody: { required: true, content: json(ref('EventInput')) },
+        responses: {
+          201: { description: 'Created', content: json(ref('Event')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          409: error('Event code already exists'),
+        },
+      },
+    },
+    '/events/search': {
+      get: {
+        tags: ['Events'],
+        summary: 'Search events',
+        parameters: [
+          { name: 'name', in: 'query', schema: { type: 'string' }, description: 'Case-insensitive contains' },
+          {
+            name: 'venue',
+            in: 'query',
+            schema: { type: 'string' },
+            description: 'Case-insensitive contains',
+          },
+          { name: 'category', in: 'query', schema: { type: 'string', enum: CATEGORIES } },
+          {
+            name: 'from',
+            in: 'query',
+            schema: { type: 'string', format: 'date-time' },
+            description: 'Inclusive',
+          },
+          {
+            name: 'to',
+            in: 'query',
+            schema: { type: 'string', format: 'date-time' },
+            description: 'Inclusive',
+          },
+          { name: 'minPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+          { name: 'maxPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+          { name: 'includePast', in: 'query', schema: { type: 'boolean', default: false } },
+        ],
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('Event') }) },
+          400: R[400],
+          401: R[401],
+        },
+      },
+    },
+    '/events/{id}': {
+      parameters: [idParam('Event')],
+      get: {
+        tags: ['Events'],
+        summary: 'Get one event',
+        responses: { 200: { description: 'OK', content: json(ref('Event')) }, 401: R[401], 404: R[404] },
+      },
+      put: {
+        tags: ['Events'],
+        summary: 'Update an event (admin)',
+        requestBody: { required: true, content: json(ref('EventUpdate')) },
+        responses: {
+          200: { description: 'Updated', content: json(ref('Event')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
+          409: error('Event code already exists'),
+        },
+      },
+      delete: {
+        tags: ['Events'],
+        summary: 'Delete an event (admin)',
+        responses: {
+          204: { description: 'Deleted' },
+          401: R[401],
+          403: R[403],
+          404: R[404],
+          409: error('Upcoming event has confirmed bookings'),
+        },
+      },
+    },
+    '/events/{id}/add-seats': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Events'],
+        summary: 'Add seats to an event (admin)',
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['seats'],
+            properties: { seats: { type: 'integer', minimum: 1, maximum: MAX_SEATS_PER_REQUEST } },
+          }),
+        },
+        responses: {
+          200: { description: 'Updated', content: json(ref('Event')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
+        },
+      },
+    },
+    '/events/{id}/book': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Bookings'],
+        summary: 'Book tickets (atomic, never oversells)',
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['tickets'],
+            properties: { tickets: { type: 'integer', minimum: 1, maximum: MAX_TICKETS_PER_BOOKING } },
+          }),
+        },
+        responses: {
+          201: { description: 'Booked', content: json(ref('Booking')) },
+          400: R[400],
+          401: R[401],
+          404: R[404],
+          409: error('Not enough seats, sold out, or event started'),
+        },
+      },
+    },
+    '/bookings/me': {
+      get: {
+        tags: ['Bookings'],
+        summary: "Caller's bookings, newest first",
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('Booking') }) },
+          401: R[401],
+        },
+      },
+    },
+    '/bookings/{id}/cancel': {
+      parameters: [idParam('Booking')],
+      post: {
+        tags: ['Bookings'],
+        summary: 'Cancel own booking before the event starts; seats are returned',
+        responses: {
+          200: { description: 'Cancelled', content: json(ref('Booking')) },
+          401: R[401],
+          403: error('Not your booking'),
+          404: R[404],
+          409: error('Already cancelled or event started'),
+        },
+      },
+    },
+    '/admin/stats': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Sales dashboard: seats sold, revenue and occupancy (admin)',
+        responses: { 200: { description: 'OK', content: json(ref('AdminStats')) }, 401: R[401], 403: R[403] },
+      },
+    },
+  },
+} as const;

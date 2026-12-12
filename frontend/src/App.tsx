@@ -5,6 +5,7 @@ import { Layout } from './components/Layout'
 import { ToastProvider } from './components/Toast'
 import { AdminPage } from './pages/AdminPage'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
+import { StatsPage } from './pages/StatsPage'
 import { EventsPage } from './pages/EventsPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -22,6 +23,7 @@ export function AppRoutes() {
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/stats" element={<StatsPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
