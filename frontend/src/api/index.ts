@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from '../types'
+import type { AdminStats, AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -40,4 +40,8 @@ export const eventsApi = {
 export const bookingsApi = {
   mine: (signal?: AbortSignal) => request<Booking[]>('/bookings/me', { signal }),
   cancel: (id: string) => request<Booking>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+}
+
+export const adminApi = {
+  stats: (signal?: AbortSignal) => request<AdminStats>('/admin/stats', { signal }),
 }
