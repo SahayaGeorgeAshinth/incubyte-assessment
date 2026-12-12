@@ -60,3 +60,8 @@ export function formatTime(iso: string, now: number = Date.now()): string {
   const sameYear = d.getFullYear() === new Date(now).getFullYear()
   return sameYear ? weekdayTime.format(d) : `${weekdayTime.format(d)} · ${yearOnly.format(d)}`
 }
+
+/** A 0..1 rate as a percentage with one decimal, e.g. 0.5333 -> "53.3%". */
+export function formatPercent(rate: number): string {
+  return Number.isFinite(rate) ? `${(Math.round(rate * 1000) / 10).toFixed(1)}%` : '—'
+}
