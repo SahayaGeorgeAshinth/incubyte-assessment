@@ -16,7 +16,9 @@ describe('API documentation', () => {
   it('documents every public endpoint of the API', async () => {
     const { body } = await request(app).get('/api/openapi.json');
     const ops = Object.entries(body.paths as Record<string, Record<string, unknown>>).flatMap(([path, item]) =>
-      Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
+      Object.keys(item)
+        .filter((key) => ['get', 'post', 'put', 'patch', 'delete'].includes(key))
+        .map((method) => `${method.toUpperCase()} ${path}`),
     );
 
     expect(ops.sort()).toEqual(
