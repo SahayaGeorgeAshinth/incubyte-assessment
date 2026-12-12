@@ -59,6 +59,19 @@ describe('access control', () => {
   });
 });
 
+describe('role changes', () => {
+  it('takes effect immediately: a demoted admin loses access even with an old token', async () => {
+    await testDb.user.update({ where: { id: admin.id }, data: { role: 'USER' } });
+
+    const res = await request(app)
+      .post('/api/events')
+      .set(...bearer(admin.token))
+      .send(eventPayload());
+
+    expect(res.status).toBe(403);
+  });
+});
+
 describe('POST /api/events', () => {
   it('creates an event and returns it with numeric price and normalised code and category', async () => {
     const dateTime = daysFromNow(10);
