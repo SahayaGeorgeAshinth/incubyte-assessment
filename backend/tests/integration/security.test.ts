@@ -20,7 +20,9 @@ describe('security headers', () => {
 
 describe('rate limiting', () => {
   it('throttles repeated auth attempts with a JSON 429 and standard RateLimit headers', async () => {
-    const app = createApp({ rateLimits: { auth: { limit: 3, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } } });
+    const app = createApp({
+      rateLimits: { auth: { limit: 3, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } },
+    });
 
     const statuses = [];
     for (let i = 0; i < 3; i += 1) statuses.push((await login(app)).status);
@@ -34,7 +36,9 @@ describe('rate limiting', () => {
   });
 
   it('keeps the auth limit separate from the rest of the API', async () => {
-    const app = createApp({ rateLimits: { auth: { limit: 1, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } } });
+    const app = createApp({
+      rateLimits: { auth: { limit: 1, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } },
+    });
 
     await login(app);
     expect((await login(app)).status).toBe(429);
@@ -42,7 +46,9 @@ describe('rate limiting', () => {
   });
 
   it('applies a general limit to all API routes', async () => {
-    const app = createApp({ rateLimits: { auth: { limit: 1000, windowMs: 60_000 }, api: { limit: 2, windowMs: 60_000 } } });
+    const app = createApp({
+      rateLimits: { auth: { limit: 1000, windowMs: 60_000 }, api: { limit: 2, windowMs: 60_000 } },
+    });
 
     await request(app).get('/api/health');
     await request(app).get('/api/health');
@@ -53,7 +59,9 @@ describe('rate limiting', () => {
   });
 
   it('does not share counters between separately created apps', async () => {
-    const opts = { rateLimits: { auth: { limit: 1, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } } };
+    const opts = {
+      rateLimits: { auth: { limit: 1, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } },
+    };
     await login(createApp(opts));
 
     expect((await login(createApp(opts))).status).toBe(401);

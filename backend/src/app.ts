@@ -54,7 +54,11 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   app.get('/api/openapi.json', (_req, res) => {
     res.json(openApiDocument);
   });
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: 'Event Ticket Booking API' }));
+  app.use(
+    '/api/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument, { customSiteTitle: 'Event Ticket Booking API' }),
+  );
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });

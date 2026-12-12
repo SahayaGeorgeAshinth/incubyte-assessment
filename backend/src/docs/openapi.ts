@@ -4,7 +4,13 @@ import { MAX_PRICE, MAX_SEATS_PER_REQUEST } from '../modules/events/event.schema
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const json = (schema: object) => ({ 'application/json': { schema } });
 const error = (description: string) => ({ description, content: json(ref('Error')) });
-const idParam = (what: string) => ({ name: 'id', in: 'path', required: true, description: `${what} id`, schema: { type: 'string', format: 'uuid' } });
+const idParam = (what: string) => ({
+  name: 'id',
+  in: 'path',
+  required: true,
+  description: `${what} id`,
+  schema: { type: 'string', format: 'uuid' },
+});
 
 const R = {
   400: error('Validation failed'),
@@ -17,7 +23,13 @@ const R = {
 
 const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'OTHER'];
 const eventInput = {
-  code: { type: 'string', minLength: 1, maxLength: 50, example: 'ROCK-2027', description: 'Trimmed, upper-cased, unique case-insensitively' },
+  code: {
+    type: 'string',
+    minLength: 1,
+    maxLength: 50,
+    example: 'ROCK-2027',
+    description: 'Trimmed, upper-cased, unique case-insensitively',
+  },
   name: { type: 'string', minLength: 1, maxLength: 200, example: 'Rock Night' },
   venue: { type: 'string', minLength: 1, maxLength: 200, example: 'City Arena' },
   category: { type: 'string', enum: CATEGORIES, description: 'Case-insensitive on input' },
@@ -47,7 +59,10 @@ export const openApiDocument = {
         required: ['error'],
         properties: {
           error: { type: 'string' },
-          details: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, message: { type: 'string' } } } },
+          details: {
+            type: 'array',
+            items: { type: 'object', properties: { path: { type: 'string' }, message: { type: 'string' } } },
+          },
         },
       },
       User: {
@@ -126,7 +141,17 @@ export const openApiDocument = {
   },
   paths: {
     '/health': {
-      get: { tags: ['Health'], summary: 'Liveness check', security: [], responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { status: { type: 'string', example: 'ok' } } }) } } },
+      get: {
+        tags: ['Health'],
+        summary: 'Liveness check',
+        security: [],
+        responses: {
+          200: {
+            description: 'OK',
+            content: json({ type: 'object', properties: { status: { type: 'string', example: 'ok' } } }),
+          },
+        },
+      },
     },
     '/auth/register': {
       post: {
@@ -141,11 +166,21 @@ export const openApiDocument = {
             properties: {
               name: { type: 'string', minLength: 1, maxLength: 100 },
               email: { type: 'string', format: 'email' },
-              password: { type: 'string', minLength: 8, maxLength: 72, description: 'At least one letter and one digit' },
+              password: {
+                type: 'string',
+                minLength: 8,
+                maxLength: 72,
+                description: 'At least one letter and one digit',
+              },
             },
           }),
         },
-        responses: { 201: { description: 'Registered', content: json(ref('AuthResponse')) }, 400: R[400], 409: error('Email already registered'), 429: R[429] },
+        responses: {
+          201: { description: 'Registered', content: json(ref('AuthResponse')) },
+          400: R[400],
+          409: error('Email already registered'),
+          429: R[429],
+        },
       },
     },
     '/auth/login': {
@@ -153,20 +188,52 @@ export const openApiDocument = {
         tags: ['Auth'],
         summary: 'Log in and receive a JWT',
         security: [],
-        requestBody: { required: true, content: json({ type: 'object', required: ['email', 'password'], properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } } }) },
-        responses: { 200: { description: 'Logged in', content: json(ref('AuthResponse')) }, 400: R[400], 401: error('Invalid email or password'), 429: R[429] },
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['email', 'password'],
+            properties: { email: { type: 'string', format: 'email' }, password: { type: 'string' } },
+          }),
+        },
+        responses: {
+          200: { description: 'Logged in', content: json(ref('AuthResponse')) },
+          400: R[400],
+          401: error('Invalid email or password'),
+          429: R[429],
+        },
       },
     },
     '/auth/me': {
-      get: { tags: ['Auth'], summary: 'Current user', responses: { 200: { description: 'OK', content: json({ type: 'object', properties: { user: ref('User') } }) }, 401: R[401] } },
+      get: {
+        tags: ['Auth'],
+        summary: 'Current user',
+        responses: {
+          200: { description: 'OK', content: json({ type: 'object', properties: { user: ref('User') } }) },
+          401: R[401],
+        },
+      },
     },
     '/events': {
-      get: { tags: ['Events'], summary: 'List upcoming events, soonest first', responses: { 200: { description: 'OK', content: json({ type: 'array', items: ref('Event') }) }, 401: R[401] } },
+      get: {
+        tags: ['Events'],
+        summary: 'List upcoming events, soonest first',
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('Event') }) },
+          401: R[401],
+        },
+      },
       post: {
         tags: ['Events'],
         summary: 'Create an event (admin)',
         requestBody: { required: true, content: json(ref('EventInput')) },
-        responses: { 201: { description: 'Created', content: json(ref('Event')) }, 400: R[400], 401: R[401], 403: R[403], 409: error('Event code already exists') },
+        responses: {
+          201: { description: 'Created', content: json(ref('Event')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          409: error('Event code already exists'),
+        },
       },
     },
     '/events/search': {
@@ -175,30 +242,66 @@ export const openApiDocument = {
         summary: 'Search events',
         parameters: [
           { name: 'name', in: 'query', schema: { type: 'string' }, description: 'Case-insensitive contains' },
-          { name: 'venue', in: 'query', schema: { type: 'string' }, description: 'Case-insensitive contains' },
+          {
+            name: 'venue',
+            in: 'query',
+            schema: { type: 'string' },
+            description: 'Case-insensitive contains',
+          },
           { name: 'category', in: 'query', schema: { type: 'string', enum: CATEGORIES } },
-          { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' }, description: 'Inclusive' },
-          { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' }, description: 'Inclusive' },
+          {
+            name: 'from',
+            in: 'query',
+            schema: { type: 'string', format: 'date-time' },
+            description: 'Inclusive',
+          },
+          {
+            name: 'to',
+            in: 'query',
+            schema: { type: 'string', format: 'date-time' },
+            description: 'Inclusive',
+          },
           { name: 'minPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
           { name: 'maxPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
           { name: 'includePast', in: 'query', schema: { type: 'boolean', default: false } },
         ],
-        responses: { 200: { description: 'OK', content: json({ type: 'array', items: ref('Event') }) }, 400: R[400], 401: R[401] },
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('Event') }) },
+          400: R[400],
+          401: R[401],
+        },
       },
     },
     '/events/{id}': {
       parameters: [idParam('Event')],
-      get: { tags: ['Events'], summary: 'Get one event', responses: { 200: { description: 'OK', content: json(ref('Event')) }, 401: R[401], 404: R[404] } },
+      get: {
+        tags: ['Events'],
+        summary: 'Get one event',
+        responses: { 200: { description: 'OK', content: json(ref('Event')) }, 401: R[401], 404: R[404] },
+      },
       put: {
         tags: ['Events'],
         summary: 'Update an event (admin)',
         requestBody: { required: true, content: json(ref('EventUpdate')) },
-        responses: { 200: { description: 'Updated', content: json(ref('Event')) }, 400: R[400], 401: R[401], 403: R[403], 404: R[404], 409: error('Event code already exists') },
+        responses: {
+          200: { description: 'Updated', content: json(ref('Event')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
+          409: error('Event code already exists'),
+        },
       },
       delete: {
         tags: ['Events'],
         summary: 'Delete an event (admin)',
-        responses: { 204: { description: 'Deleted' }, 401: R[401], 403: R[403], 404: R[404], 409: error('Upcoming event has confirmed bookings') },
+        responses: {
+          204: { description: 'Deleted' },
+          401: R[401],
+          403: R[403],
+          404: R[404],
+          409: error('Upcoming event has confirmed bookings'),
+        },
       },
     },
     '/events/{id}/add-seats': {
@@ -206,8 +309,21 @@ export const openApiDocument = {
       post: {
         tags: ['Events'],
         summary: 'Add seats to an event (admin)',
-        requestBody: { required: true, content: json({ type: 'object', required: ['seats'], properties: { seats: { type: 'integer', minimum: 1, maximum: MAX_SEATS_PER_REQUEST } } }) },
-        responses: { 200: { description: 'Updated', content: json(ref('Event')) }, 400: R[400], 401: R[401], 403: R[403], 404: R[404] },
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['seats'],
+            properties: { seats: { type: 'integer', minimum: 1, maximum: MAX_SEATS_PER_REQUEST } },
+          }),
+        },
+        responses: {
+          200: { description: 'Updated', content: json(ref('Event')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
+        },
       },
     },
     '/events/{id}/book': {
@@ -215,23 +331,53 @@ export const openApiDocument = {
       post: {
         tags: ['Bookings'],
         summary: 'Book tickets (atomic, never oversells)',
-        requestBody: { required: true, content: json({ type: 'object', required: ['tickets'], properties: { tickets: { type: 'integer', minimum: 1, maximum: MAX_TICKETS_PER_BOOKING } } }) },
-        responses: { 201: { description: 'Booked', content: json(ref('Booking')) }, 400: R[400], 401: R[401], 404: R[404], 409: error('Not enough seats, sold out, or event started') },
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['tickets'],
+            properties: { tickets: { type: 'integer', minimum: 1, maximum: MAX_TICKETS_PER_BOOKING } },
+          }),
+        },
+        responses: {
+          201: { description: 'Booked', content: json(ref('Booking')) },
+          400: R[400],
+          401: R[401],
+          404: R[404],
+          409: error('Not enough seats, sold out, or event started'),
+        },
       },
     },
     '/bookings/me': {
-      get: { tags: ['Bookings'], summary: "Caller's bookings, newest first", responses: { 200: { description: 'OK', content: json({ type: 'array', items: ref('Booking') }) }, 401: R[401] } },
+      get: {
+        tags: ['Bookings'],
+        summary: "Caller's bookings, newest first",
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('Booking') }) },
+          401: R[401],
+        },
+      },
     },
     '/bookings/{id}/cancel': {
       parameters: [idParam('Booking')],
       post: {
         tags: ['Bookings'],
         summary: 'Cancel own booking before the event starts; seats are returned',
-        responses: { 200: { description: 'Cancelled', content: json(ref('Booking')) }, 401: R[401], 403: error('Not your booking'), 404: R[404], 409: error('Already cancelled or event started') },
+        responses: {
+          200: { description: 'Cancelled', content: json(ref('Booking')) },
+          401: R[401],
+          403: error('Not your booking'),
+          404: R[404],
+          409: error('Already cancelled or event started'),
+        },
       },
     },
     '/admin/stats': {
-      get: { tags: ['Admin'], summary: 'Sales dashboard: seats sold, revenue and occupancy (admin)', responses: { 200: { description: 'OK', content: json(ref('AdminStats')) }, 401: R[401], 403: R[403] } },
+      get: {
+        tags: ['Admin'],
+        summary: 'Sales dashboard: seats sold, revenue and occupancy (admin)',
+        responses: { 200: { description: 'OK', content: json(ref('AdminStats')) }, 401: R[401], 403: R[403] },
+      },
     },
   },
 } as const;
