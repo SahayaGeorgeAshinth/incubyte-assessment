@@ -3,6 +3,8 @@ import express, { Express } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { env } from './config/env';
 import { prisma } from './lib/prisma';
+import { adminRouter } from './modules/admin/admin.routes';
+import { StatsService } from './modules/admin/stats.service';
 import { authenticate, requireRole } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
@@ -51,6 +53,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     eventRouter(new EventService(deps.db), adminOnly),
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
+  app.use('/api/admin', requireAuth, adminOnly, adminRouter(new StatsService(deps.db)));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
