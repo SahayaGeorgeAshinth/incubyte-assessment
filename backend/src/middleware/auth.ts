@@ -5,13 +5,6 @@ import { TokenService } from '../modules/auth/token.service';
 import { PublicUser, toPublicUser } from '../modules/auth/auth.service';
 import { asyncHandler } from '../utils/asyncHandler';
 
-declare module 'express-serve-static-core' {
-  interface Request {
-    /** Set by `authenticate` for every protected route. */
-    user?: PublicUser;
-  }
-}
-
 /**
  * Verifies the bearer token and loads the user fresh from the database, so a
  * deleted user or a changed role takes effect immediately.

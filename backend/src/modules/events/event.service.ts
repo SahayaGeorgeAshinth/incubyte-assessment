@@ -2,6 +2,9 @@ import { Event, Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../errors/HttpError';
 import { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas';
 
+/** Soonest first; name breaks ties so the order is stable. */
+const CHRONOLOGICAL: Prisma.EventOrderByWithRelationInput[] = [{ dateTime: 'asc' }, { name: 'asc' }];
+
 const isUniqueViolation = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
@@ -20,7 +23,7 @@ export class EventService {
   listUpcoming(): Promise<Event[]> {
     return this.db.event.findMany({
       where: { dateTime: { gt: new Date() } },
-      orderBy: [{ dateTime: 'asc' }, { name: 'asc' }],
+      orderBy: CHRONOLOGICAL,
     });
   }
 
@@ -42,7 +45,7 @@ export class EventService {
         dateTime,
         price,
       },
-      orderBy: [{ dateTime: 'asc' }, { name: 'asc' }],
+      orderBy: CHRONOLOGICAL,
     });
   }
 
