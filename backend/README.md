@@ -1,0 +1,108 @@
+# Event Ticket Booking API
+
+REST API for the Event Ticket Booking System: JWT authentication, admin event management,
+search, and race-safe ticket booking and cancellation. Built test-first.
+
+**Stack:** Node.js 22, TypeScript 5, Express 4, Prisma 6, PostgreSQL 16, Zod, Jest + Supertest.
+
+## Run it locally
+
+Prerequisites: Node.js 20+ and a PostgreSQL server.
+
+```bash
+cd backend
+npm install
+cp .env.example .env          # then edit DATABASE_URL and JWT_SECRET (32+ chars)
+createdb booking              # or create the database any other way
+npx prisma migrate deploy     # creates the tables
+npm run db:seed               # admin account + 7 sample events
+npm run dev                   # http://localhost:4000
+```
+
+Seeded admin: `admin@example.com` / `Admin12345` (override with `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+Everyone who registers through the API is a regular user; there is no way to self-register as admin.
+
+## Tests
+
+```bash
+createdb booking_test         # once; connection string lives in .env.test
+npm test                      # 134 tests, runs migrations on the test DB first
+npm run test:coverage         # coverage report in coverage/
+```
+
+Tests run against a real PostgreSQL database (no mocks for persistence), serially, with every
+table truncated before each test. The latest run is in [docs/test-report.md](docs/test-report.md).
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start with reload (tsx watch) |
+| `npm run build` / `npm start` | Compile to `dist/` and run it |
+| `npm test` / `npm run test:coverage` | Jest suite / with coverage |
+| `npm run typecheck` | `tsc --noEmit` over source and tests |
+| `npm run format` / `format:check` | Prettier |
+| `npm run db:migrate` / `db:deploy` / `db:seed` | Prisma migrations and seed |
+
+## API
+
+Full contract with request and response shapes: [docs/api.md](docs/api.md). All endpoints are under `/api`;
+everything except register, login and health needs `Authorization: Bearer <token>`.
+
+| Method | Path | Who |
+| --- | --- | --- |
+| POST | `/auth/register`, `/auth/login` | public |
+| GET | `/auth/me` | user |
+| GET | `/events` (upcoming), `/events/search`, `/events/:id` | user |
+| POST / PUT / DELETE | `/events`, `/events/:id` | admin |
+| POST | `/events/:id/add-seats` | admin |
+| POST | `/events/:id/book` | user |
+| GET | `/bookings/me` | user |
+| POST | `/bookings/:id/cancel` | booking owner |
+
+Errors always look like `{ "error": "message", "details"?: [{ "path", "message" }] }` with
+400 / 401 / 403 / 404 / 409 / 413 / 500.
+
+## Design
+
+```
+src/
+  app.ts               composition root: wires services, middleware and routers (dependencies injectable)
+  config/env.ts        typed, validated configuration
+  errors/HttpError.ts  BadRequest / Unauthorized / Forbidden / NotFound / Conflict
+  middleware/          authenticate + requireRole, central error handler
+  modules/<feature>/   schemas (Zod) -> routes (HTTP only) -> service (business rules) -> dto (wire format)
+prisma/                schema, migrations (with CHECK constraints), seed
+tests/                 integration (Supertest + real DB) and unit tests
+```
+
+- **Routes stay thin.** They validate input with Zod, call a service and map the result to a DTO.
+  Business rules live in services, which depend on interfaces (`PasswordHasher`, `TokenService`) passed in.
+- **Booking is atomic.** Seats are reserved with one conditional statement inside a transaction:
+  `UPDATE "Event" SET seats = seats - n WHERE id = ? AND seats >= n AND dateTime > now()`.
+  If no row changes, the service works out which rule failed (not found, started, sold out, not enough seats)
+  and returns a precise 409/404. Concurrent requests can never oversell; a test fires 12 parallel
+  bookings at 5 seats and asserts exactly 5 succeed.
+- **Cancellation is idempotent-safe.** The status change is conditional on `CONFIRMED`, so of several
+  simultaneous cancels only one returns seats.
+- **The database guards invariants too.** CHECK constraints forbid negative seats, negative prices and
+  bookings with fewer than one ticket.
+- **Money is exact.** Prices are `DECIMAL(10,2)`; the booking stores the unit price and total at booking time,
+  so later price edits never change what a user paid.
+
+## Business rules and edge cases covered
+
+- Event codes are unique, trimmed and upper-cased, so `rock-1` and `ROCK-1` clash, on create and on update
+  (an event may keep its own code).
+- Tickets must be an integer from 1 to 10 (per-booking cap) and no more than seats available; strings,
+  decimals, null and zero are rejected and seats stay unchanged.
+- Events that have started cannot be booked, and their bookings cannot be cancelled.
+- Only the person who made a booking can cancel it (not even an admin), and only once.
+- Upcoming events with confirmed bookings cannot be deleted; otherwise bookings are removed with the event.
+- Events cannot be created in or moved into the past; price 0 (free) and 0 seats are allowed.
+- Search: case-insensitive partial name and venue, category, inclusive date range (a date-only `to` covers the
+  whole day), inclusive price range, `includePast=true`; blank fields are ignored, `%` and `_` match literally,
+  and inverted ranges return 400.
+- Auth: emails are normalised, duplicate emails return 409, client-supplied `role` is ignored, login errors
+  are identical for unknown email and wrong password (including timing), only HS256 tokens are accepted,
+  and the user and role are re-read on every request, so deleted users and demoted admins lose access at once.
