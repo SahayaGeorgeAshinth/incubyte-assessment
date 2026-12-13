@@ -16,9 +16,11 @@ User    = { id: string, name: string, email: string, role: "USER" | "ADMIN" }
 Event   = { id: string, code: string, name: string, venue: string,
             category: "CONCERT" | "CONFERENCE" | "SPORTS" | "THEATRE" | "OTHER",
             dateTime: ISO string, price: number (2dp), seatsAvailable: number,
+            cancelledAt: ISO string | null, cancellationReason: string | null,
             createdAt: ISO string, updatedAt: ISO string }
 Booking = { id: string, userId: string, eventId: string, tickets: number,
-            totalPrice: number (2dp, price at booking time * tickets), bookedAt: ISO string,
+            totalPrice: number (2dp, price at booking time * tickets, less any discount),
+            discount: number (2dp), promoCode: string | null, bookedAt: ISO string,
             status: "CONFIRMED" | "CANCELLED", cancelledAt: ISO string | null, event: Event }
 ```
 Category input is case-insensitive ("concert" works). Event codes are trimmed and upper-cased, unique
@@ -51,14 +53,30 @@ case-insensitively.
 - `DELETE /api/events/:id` (admin) -> 204. 409 if it has confirmed bookings for an upcoming event.
 - `POST /api/events/:id/add-seats` (admin) `{ seats }` integer 1..100000 -> 200 `Event`.
   409 if the event has started or the total would pass 1,000,000 seats.
+- `POST /api/events/:id/cancel` (admin) `{ reason? }` (max 500, trimmed, one line) -> 200 `{ event, cancelledBookings,
+  releasedTickets }`. Cancels every confirmed booking, releases the seats, clears the waitlist and notifies those
+  people. 404 unknown event; 409 if already cancelled or started. Cancelled events are left out of the list and
+  search (unless `includePast=true`), and editing, adding seats, booking and check-in return 409.
+- `POST /api/events/:id/promo-check` `{ code, tickets }` -> 200 `{ code, percentOff, subtotal, discount, total }`.
+  404 unknown event; 409 if cancelled or started; 400 with the reason if the code can't be used.
+
+## Waitlist (protected)
+- `POST /api/events/:id/waitlist` -> 201 `{ eventId, position, joinedAt }` (200 with the same place if already on
+  it). 409 if seats are available, the event is cancelled or started, or you already hold 10 tickets for it.
+- `DELETE /api/events/:id/waitlist` -> 204; 404 if you are not on it.
+- `GET /api/waitlist/me` -> 200 `[{ eventId, position, joinedAt, event }]` for upcoming events.
+- When seats come back (a cancellation, added seats or an edit that raises seats), everyone waiting is notified in
+  join order and the waitlist is cleared; seats go to whoever books first.
 
 ## Bookings (protected)
-- `POST /api/events/:id/book` `{ tickets }` integer >= 1 (max 10 per booking) -> 201 `Booking`.
+- `POST /api/events/:id/book` `{ tickets, promoCode? }` integer >= 1 (max 10 per booking) -> 201 `Booking`.
+  A promo code is applied to the total and one use is spent; 400 with the reason if it can't be used. Booking
+  removes you from that event's waitlist.
   409 if not enough seats, event started, or the person would hold more than 10 confirmed tickets for the event.
   Seats decrement is atomic (conditional UPDATE in a transaction).
   Optional header `Idempotency-Key` (1-100 of letters, digits, `- _ . :`): a repeat with the same key returns the
-  original booking with 200 and `Idempotent-Replayed: true`; the same key with a different event or ticket count
-  is 422.
+  original booking with 200 and `Idempotent-Replayed: true`; the same key with a different event, ticket count or
+  promo code is 422.
 - `GET /api/bookings/me` -> 200 `Booking[]` newest first, each with `event`.
 - `POST /api/bookings/:id/cancel` -> 200 `Booking` (status CANCELLED, seats returned).
   403 if not owner, 409 if already cancelled or event started, 404 if not found.
@@ -80,3 +98,10 @@ case-insensitively.
   a ticket for another event, a reference shared by two bookings, or more than 24 hours after the start.
 - `DELETE /api/admin/events/:id/check-in/:bookingId` -> 200, same shape with `result: "NOT_CHECKED_IN"`; undoes a
   mistaken check-in. 404 if the booking is not for this event.
+- `GET /api/admin/promo-codes` -> 200 `PromoCode[]` newest first: `{ id, code, percentOff, eventId, eventName,
+  maxUses, usedCount, expiresAt, active, createdAt }`.
+- `POST /api/admin/promo-codes` `{ code, percentOff, eventId?, maxUses?, expiresAt? }` -> 201 `PromoCode`. Code 3-32
+  letters, digits, `-` or `_` (stored upper-case), 1-100 whole percent, uses >= 1, expiry in the future. 404 unknown
+  event; 409 duplicate code.
+- `POST /api/admin/promo-codes/:id/deactivate` -> 200 `PromoCode` with `active: false`; 404 if not found.
+- `GET /api/admin/stats` events also carry `cancelled` and `waitlisted`, and totals carry `waitlisted`.

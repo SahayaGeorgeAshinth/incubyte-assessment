@@ -26,7 +26,7 @@ Everyone who registers through the API is a regular user; there is no way to sel
 
 ```bash
 createdb booking_test         # once; connection string lives in .env.test
-npm test                      # 264 tests, runs migrations on the test DB first
+npm test                      # 316 tests, runs migrations on the test DB first
 npm run test:coverage         # coverage report in coverage/
 ```
 
@@ -58,7 +58,7 @@ everything except register, login, forgot password, reset password and health ne
 | GET | `/events` (upcoming), `/events/search`, `/events/:id` | user |
 | POST / PUT / DELETE | `/events`, `/events/:id` | admin |
 | POST | `/events/:id/add-seats` | admin |
-| POST | `/events/:id/book` (optional `Idempotency-Key`) | user |
+| POST | `/events/:id/book` (optional `Idempotency-Key` and `promoCode`) | user |
 | GET | `/bookings/me` | user |
 | POST | `/bookings/:id/cancel` | booking owner |
 | GET | `/bookings/:id/calendar.ics` | booking owner |
@@ -66,6 +66,12 @@ everything except register, login, forgot password, reset password and health ne
 | GET | `/admin/events/:id/attendees` (`?format=csv`) | admin |
 | POST | `/admin/events/:id/check-in` (QR text, booking id or reference) | admin |
 | DELETE | `/admin/events/:id/check-in/:bookingId` (undo) | admin |
+| POST | `/events/:id/cancel` (organiser cancellation, optional reason) | admin |
+| POST / DELETE | `/events/:id/waitlist` (join or leave a sold-out event's waitlist) | user |
+| GET | `/waitlist/me` | user |
+| POST | `/events/:id/promo-check` (preview a promo code) | user |
+| GET / POST | `/admin/promo-codes` | admin |
+| POST | `/admin/promo-codes/:id/deactivate` | admin |
 
 Interactive docs: Swagger UI at `/api/docs`, raw OpenAPI 3 at `/api/openapi.json`.
 
@@ -125,6 +131,15 @@ tests/                 integration (Supertest + real DB) and unit tests
   check-in time. Cancelled bookings, tickets for another event, ambiguous references and scans more than 24 hours
   after the start are refused. A checked-in booking can't be cancelled, and a cancel racing a scan can't both win.
 - Upcoming events with confirmed bookings cannot be deleted; otherwise bookings are removed with the event.
+- An organiser can cancel an upcoming event once: every confirmed booking is cancelled and its seats released in
+  one transaction, a booking racing the cancellation is either included or refused, and guests and waitlisted
+  people are told after it commits. A cancelled event can't be edited, booked, given seats or checked into.
+- The waitlist only takes people for upcoming, sold-out, uncancelled events who don't already hold 10 tickets;
+  joining twice keeps your place, booking takes you off it, and any rise in seats (cancellation, added seats or an
+  edit) notifies everyone waiting in join order.
+- A promo code use is claimed with one conditional update inside the booking transaction, so a limited code can't
+  be over-used under load and a failed booking never spends a use. Codes are refused when unknown, switched off,
+  expired, for another event, used up, or when the event has started or been cancelled.
 - Events cannot be created in or moved into the past; price 0 (free) and 0 seats are allowed.
 - Search: case-insensitive partial name and venue, category, inclusive date range (a date-only `to` covers the
   whole day), inclusive price range, `includePast=true`; blank fields are ignored, `%` and `_` match literally,
