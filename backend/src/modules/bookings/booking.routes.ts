@@ -5,6 +5,7 @@ import { parseOrThrow } from '../../utils/validation';
 import { toBookingDto } from './booking.dto';
 import { bookTicketsSchema, parseIdempotencyKey } from './booking.schemas';
 import { BookingService } from './booking.service';
+import { bookingToIcs } from './calendar';
 
 /** POST /api/events/:id/book — mounted on the events path, behind `authenticate`. */
 export function eventBookingRouter(service: BookingService): Router {
@@ -30,6 +31,21 @@ export function bookingRouter(service: BookingService): Router {
     '/me',
     asyncHandler(async (req, res) => {
       res.json((await service.listForUser(currentUser(req).id)).map(toBookingDto));
+    }),
+  );
+
+  router.get(
+    '/:id/calendar.ics',
+    asyncHandler(async (req, res) => {
+      const booking = await service.getOwned(currentUser(req).id, req.params.id);
+      res
+        .status(200)
+        .set({
+          'Content-Type': 'text/calendar; charset=utf-8',
+          'Content-Disposition': `attachment; filename="tickethive-${booking.event.code}.ics"`,
+          'Cache-Control': 'no-store',
+        })
+        .send(bookingToIcs(booking));
     }),
   );
 
