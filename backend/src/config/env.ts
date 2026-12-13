@@ -45,6 +45,10 @@ export const env = {
   get trustProxy(): number {
     return Number(process.env.TRUST_PROXY ?? 0);
   },
+  /** Built website to serve from the API (single-service deploys), e.g. ../frontend/dist. */
+  get staticDir(): string | undefined {
+    return process.env.STATIC_DIR || undefined;
+  },
   get corsOrigins(): string[] {
     return (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
       .split(',')
