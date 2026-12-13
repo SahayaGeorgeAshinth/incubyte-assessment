@@ -6,7 +6,7 @@ import { errorMessage, fieldErrors } from '../api/client'
 import { errProps } from '../lib/a11y'
 import { Field } from '../components/ui'
 import { Logo } from '../components/Layout'
-import { IconCheck } from '../components/icons'
+import { AuthShowcase } from '../components/AuthShowcase'
 import { passwordStrength, validateEmail, validateLogin, validateNewPassword, validateRegister } from '../lib/validation'
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
@@ -20,17 +20,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: Rea
           <div className="mt-8">{children}</div>
         </div>
       </div>
-      <aside className="relative hidden overflow-hidden bg-indigo-600 lg:block" aria-hidden>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.18),transparent_45%),radial-gradient(circle_at_80%_90%,rgba(15,23,42,0.35),transparent_50%)]" />
-        <div className="relative flex h-full flex-col justify-end p-12 text-white">
-          <p className="max-w-md text-3xl leading-tight font-semibold tracking-tight">Your seat at every great event.</p>
-          <ul className="mt-6 space-y-3 text-sm text-indigo-100">
-            {['Concerts, conferences, sports and theatre in one place', 'Instant confirmation, no paper tickets', 'Free cancellation until the event starts'].map((t) => (
-              <li key={t} className="flex items-center gap-3"><span className="grid size-5 place-items-center rounded-full bg-white/15"><IconCheck size={12} /></span>{t}</li>
-            ))}
-          </ul>
-        </div>
-      </aside>
+      <AuthShowcase />
     </div>
   )
 }
