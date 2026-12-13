@@ -66,7 +66,7 @@ export class BookingService {
     return this.db.$transaction(async (tx) => {
       const now = new Date();
       const reserved = await tx.event.updateMany({
-        where: { id: eventId, dateTime: { gt: now }, seatsAvailable: { gte: tickets } },
+        where: { id: eventId, cancelledAt: null, dateTime: { gt: now }, seatsAvailable: { gte: tickets } },
         data: { seatsAvailable: { decrement: tickets } },
       });
       if (reserved.count === 0) {
@@ -177,6 +177,7 @@ export class BookingService {
   private async explainBookingFailure(tx: Tx, eventId: string, tickets: number, now: Date): Promise<Error> {
     const event = await tx.event.findUnique({ where: { id: eventId } });
     if (!event) return new NotFoundError('Event not found');
+    if (event.cancelledAt) return new ConflictError('Event has been cancelled');
     if (event.dateTime <= now) return new ConflictError('Event has already started');
     if (event.seatsAvailable === 0) return new ConflictError('Event is sold out');
     return new ConflictError(

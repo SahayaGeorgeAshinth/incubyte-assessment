@@ -73,6 +73,7 @@ describe('GET /api/admin/stats', () => {
         code: 'ROCK',
         name: 'Rock Night',
         dateTime: event.dateTime.toISOString(),
+        cancelled: false,
         price: 25,
         seatsSold: 6,
         seatsAvailable: 4,

@@ -109,6 +109,15 @@ export const searchEventsSchema = z.preprocess(
     }),
 );
 
+export const cancelEventSchema = z.object({
+  reason: z
+    .string({ error: 'Reason must be text' })
+    .trim()
+    .max(500, 'Reason must be at most 500 characters')
+    .optional()
+    .transform((value) => (value ? value : null)),
+});
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type SearchEventsQuery = z.infer<typeof searchEventsSchema>;

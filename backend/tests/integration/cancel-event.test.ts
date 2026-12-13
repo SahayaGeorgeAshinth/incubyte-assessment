@@ -67,7 +67,13 @@ describe('POST /api/events/:id/cancel', () => {
     const event = await insertEvent({ name: 'Rain Fest' });
     await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 20 });
     await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 20 });
-    await insertBooking({ userId: bob.id, eventId: event.id, tickets: 1, unitPrice: 20, status: 'CANCELLED' });
+    await insertBooking({
+      userId: bob.id,
+      eventId: event.id,
+      tickets: 1,
+      unitPrice: 20,
+      status: 'CANCELLED',
+    });
 
     await cancelEvent(admin, event.id, { reason: 'Storm warning' });
 
@@ -122,11 +128,17 @@ describe('a cancelled event', () => {
   });
 
   it('drops out of the listing and search, but can still be opened', async () => {
-    const list = await request(app).get('/api/events').set(...bearer(alice.token));
+    const list = await request(app)
+      .get('/api/events')
+      .set(...bearer(alice.token));
     expect(list.body).toEqual([]);
-    const search = await request(app).get('/api/events/search?name=rain').set(...bearer(alice.token));
+    const search = await request(app)
+      .get('/api/events/search?name=rain')
+      .set(...bearer(alice.token));
     expect(search.body).toEqual([]);
-    const one = await request(app).get(`/api/events/${eventId}`).set(...bearer(alice.token));
+    const one = await request(app)
+      .get(`/api/events/${eventId}`)
+      .set(...bearer(alice.token));
     expect(one.body).toMatchObject({ cancelledAt: expect.any(String), cancellationReason: 'Storm warning' });
   });
 
@@ -162,12 +174,16 @@ describe('a cancelled event', () => {
     expect(door.status).toBe(409);
     expect(door.body.error).toBe('Event has been cancelled');
 
-    const del = await request(app).delete(`/api/events/${eventId}`).set(...bearer(admin.token));
+    const del = await request(app)
+      .delete(`/api/events/${eventId}`)
+      .set(...bearer(admin.token));
     expect(del.status).toBe(204);
   });
 
   it("shows on the guest's bookings with the organiser's reason", async () => {
-    const res = await request(app).get('/api/bookings/me').set(...bearer(alice.token));
+    const res = await request(app)
+      .get('/api/bookings/me')
+      .set(...bearer(alice.token));
     expect(res.body).toHaveLength(1);
     expect(res.body[0]).toMatchObject({
       status: 'CANCELLED',
@@ -176,7 +192,9 @@ describe('a cancelled event', () => {
   });
 
   it('is not counted as upcoming on the sales dashboard', async () => {
-    const res = await request(app).get('/api/admin/stats').set(...bearer(admin.token));
+    const res = await request(app)
+      .get('/api/admin/stats')
+      .set(...bearer(admin.token));
     expect(res.body.totals.upcomingEvents).toBe(0);
     expect(res.body.events[0]).toMatchObject({ cancelled: true, seatsSold: 0, cancelledBookings: 1 });
   });
