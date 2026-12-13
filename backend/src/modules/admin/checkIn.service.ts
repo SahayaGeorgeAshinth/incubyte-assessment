@@ -51,6 +51,7 @@ export class CheckInService {
     const code = parseTicketCode(rawCode);
     const event = await this.db.event.findUnique({ where: { id: eventId } });
     if (!event) throw new NotFoundError('Event not found');
+    if (event.cancelledAt) throw new ConflictError('Event has been cancelled');
     if (now.getTime() > event.dateTime.getTime() + CHECK_IN_CLOSES_AFTER_MS) {
       throw new ConflictError('Check-in for this event has closed');
     }

@@ -23,6 +23,7 @@ import { bookingRouter, eventBookingRouter } from './modules/bookings/booking.ro
 import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
 import { EventService } from './modules/events/event.service';
+import { LogNotifier, Notifier } from './modules/notifications/notifier';
 
 export interface AppDependencies {
   db: PrismaClient;
@@ -31,6 +32,8 @@ export interface AppDependencies {
   rateLimits: RateLimitConfig;
   /** Delivers password reset links (logged until an email service is connected). */
   resetNotifier: PasswordResetNotifier;
+  /** Tells guests about cancelled events and freed seats (logged until email is connected). */
+  notifier: Notifier;
   /** Public website URL that reset links point to. */
   appUrl: string;
   /** Directory of a built SPA to serve alongside the API; omit to serve the API only. */
@@ -48,6 +51,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     tokens: new TokenService(),
     rateLimits: env.rateLimits,
     resetNotifier: new LogResetNotifier(),
+    notifier: new LogNotifier(),
     appUrl: env.appUrl,
     staticDir: env.staticDir,
     ...overrides,
@@ -93,7 +97,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     '/api/events',
     requireAuth,
     eventBookingRouter(bookings),
-    eventRouter(new EventService(deps.db), adminOnly),
+    eventRouter(new EventService(deps.db, deps.notifier), adminOnly),
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
   app.use(

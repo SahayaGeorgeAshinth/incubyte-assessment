@@ -1,5 +1,6 @@
 import { Event, Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../errors/HttpError';
+import { Notice, Notifier, sendAll } from '../notifications/notifier';
 import { CreateEventInput, MAX_SEATS, SearchEventsQuery, UpdateEventInput } from './event.schemas';
 
 /** Escapes LIKE wildcards so user input like "%" or "_" matches literally. */
@@ -11,9 +12,21 @@ const CHRONOLOGICAL: Prisma.EventOrderByWithRelationInput[] = [{ dateTime: 'asc'
 const isUniqueViolation = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
+export const EVENT_CANCELLED = 'Event has been cancelled';
+
+/** What an organiser cancellation did, for the admin who asked for it. */
+export interface EventCancellation {
+  event: Event;
+  cancelledBookings: number;
+  releasedTickets: number;
+}
+
 /** Business logic for events. Admin checks happen in the routing layer. */
 export class EventService {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly notifier?: Notifier,
+  ) {}
 
   async create(input: CreateEventInput): Promise<Event> {
     try {
@@ -25,7 +38,7 @@ export class EventService {
 
   listUpcoming(): Promise<Event[]> {
     return this.db.event.findMany({
-      where: { dateTime: { gt: new Date() } },
+      where: { dateTime: { gt: new Date() }, cancelledAt: null },
       orderBy: CHRONOLOGICAL,
     });
   }
@@ -47,6 +60,8 @@ export class EventService {
         ...(query.category && { category: query.category }),
         dateTime,
         price,
+        // "includePast" is the admin's everything view, so it also shows cancelled events.
+        ...(!query.includePast && { cancelledAt: null }),
       },
       orderBy: CHRONOLOGICAL,
     });
@@ -59,7 +74,8 @@ export class EventService {
   }
 
   async update(id: string, input: UpdateEventInput): Promise<Event> {
-    await this.getById(id);
+    const event = await this.getById(id);
+    if (event.cancelledAt) throw new ConflictError(EVENT_CANCELLED);
     try {
       return await this.db.event.update({ where: { id }, data: input });
     } catch (err) {
@@ -82,15 +98,20 @@ export class EventService {
     await this.db.event.delete({ where: { id } });
   }
 
-  /** Atomic increment, so concurrent bookings and seat additions never lose updates. */
   /** One conditional update, so two admins adding seats at once can't jointly pass the cap. */
   async addSeats(id: string, seats: number): Promise<Event> {
     const { count } = await this.db.event.updateMany({
-      where: { id, dateTime: { gt: new Date() }, seatsAvailable: { lte: MAX_SEATS - seats } },
+      where: {
+        id,
+        cancelledAt: null,
+        dateTime: { gt: new Date() },
+        seatsAvailable: { lte: MAX_SEATS - seats },
+      },
       data: { seatsAvailable: { increment: seats } },
     });
     const event = await this.getById(id);
     if (count === 1) return event;
+    if (event.cancelledAt) throw new ConflictError(EVENT_CANCELLED);
     if (event.dateTime.getTime() <= Date.now()) {
       throw new ConflictError('Cannot add seats to an event that has already started');
     }
@@ -99,7 +120,63 @@ export class EventService {
     );
   }
 
+  /**
+   * Organiser cancellation of an upcoming event. Marking the event comes first and
+   * locks its row, so a booking racing this either commits before (and is then
+   * cancelled here) or waits and is refused. Bookings are cancelled with one
+   * UPDATE ... RETURNING, so a guest cancelling at the same moment is never counted twice.
+   */
+  async cancel(id: string, reason: string | null, now: Date = new Date()): Promise<EventCancellation> {
+    const outcome = await this.db.$transaction(async (tx) => {
+      const marked = await tx.event.updateMany({
+        where: { id, cancelledAt: null, dateTime: { gt: now } },
+        data: { cancelledAt: now, cancellationReason: reason },
+      });
+      if (marked.count === 0) {
+        const existing = await tx.event.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundError('Event not found');
+        if (existing.cancelledAt) throw new ConflictError('Event is already cancelled');
+        throw new ConflictError('Cannot cancel an event that has already started');
+      }
+
+      const cancelled = await tx.$queryRaw<{ userId: string; tickets: number }[]>`
+        UPDATE "Booking" SET "status" = 'CANCELLED', "cancelledAt" = ${now}
+        WHERE "eventId" = ${id} AND "status" = 'CONFIRMED'
+        RETURNING "userId", "tickets"`;
+      const releasedTickets = cancelled.reduce((total, b) => total + b.tickets, 0);
+      const event = await tx.event.update({
+        where: { id },
+        data: { seatsAvailable: { increment: releasedTickets } },
+      });
+      const guests = await tx.user.findMany({
+        where: { id: { in: [...new Set(cancelled.map((b) => b.userId))] } },
+        select: { name: true, email: true },
+      });
+      return { event, cancelledBookings: cancelled.length, releasedTickets, guests };
+    });
+
+    const { guests, ...result } = outcome;
+    if (this.notifier) {
+      await sendAll(
+        this.notifier,
+        guests.map((guest) => cancellationNotice(guest, result.event)),
+      );
+    }
+    return result;
+  }
+
   private translateUniqueCode(err: unknown, code?: string): unknown {
     return isUniqueViolation(err) ? new ConflictError(`Event code "${code}" already exists`) : err;
   }
+}
+
+function cancellationNotice(to: { name: string; email: string }, event: Event): Notice {
+  const reason = event.cancellationReason ? ` Reason: ${event.cancellationReason}.` : '';
+  return {
+    to,
+    subject: `${event.name} has been cancelled`,
+    body:
+      `The organiser cancelled ${event.name} (${event.code}) on ${event.dateTime.toISOString()}.` +
+      `${reason} Your booking has been cancelled and its tickets released.`,
+  };
 }

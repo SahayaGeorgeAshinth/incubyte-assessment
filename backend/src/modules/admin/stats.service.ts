@@ -5,6 +5,8 @@ export interface EventStats {
   code: string;
   name: string;
   dateTime: string;
+  /** True when the organiser cancelled the event. */
+  cancelled: boolean;
   price: number;
   seatsSold: number;
   seatsAvailable: number;
@@ -67,6 +69,7 @@ export class StatsService {
         code: event.code,
         name: event.name,
         dateTime: event.dateTime.toISOString(),
+        cancelled: event.cancelledAt !== null,
         price: event.price.toNumber(),
         seatsSold,
         seatsAvailable: event.seatsAvailable,
@@ -89,7 +92,7 @@ export class StatsService {
     return {
       totals: {
         events: rows.length,
-        upcomingEvents: events.filter((e) => e.dateTime > now).length,
+        upcomingEvents: events.filter((e) => e.dateTime > now && !e.cancelledAt).length,
         ticketsSold,
         seatsAvailable,
         revenue,

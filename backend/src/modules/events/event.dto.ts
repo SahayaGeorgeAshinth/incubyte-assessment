@@ -10,6 +10,9 @@ export interface EventDto {
   dateTime: string;
   price: number;
   seatsAvailable: number;
+  /** Set when the organiser cancelled the event. */
+  cancelledAt: string | null;
+  cancellationReason: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,6 +26,8 @@ export const toEventDto = (event: Event): EventDto => ({
   dateTime: event.dateTime.toISOString(),
   price: event.price.toNumber(),
   seatsAvailable: event.seatsAvailable,
+  cancelledAt: event.cancelledAt ? event.cancelledAt.toISOString() : null,
+  cancellationReason: event.cancellationReason,
   createdAt: event.createdAt.toISOString(),
   updatedAt: event.updatedAt.toISOString(),
 });

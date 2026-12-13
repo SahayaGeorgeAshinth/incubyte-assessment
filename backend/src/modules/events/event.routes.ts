@@ -2,7 +2,13 @@ import { RequestHandler, Router } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { parseOrThrow } from '../../utils/validation';
 import { toEventDto } from './event.dto';
-import { addSeatsSchema, createEventSchema, searchEventsSchema, updateEventSchema } from './event.schemas';
+import {
+  addSeatsSchema,
+  cancelEventSchema,
+  createEventSchema,
+  searchEventsSchema,
+  updateEventSchema,
+} from './event.schemas';
 import { EventService } from './event.service';
 
 /** Mounted under /api/events behind `authenticate`; `adminOnly` guards writes. */
@@ -63,6 +69,16 @@ export function eventRouter(service: EventService, adminOnly: RequestHandler): R
     asyncHandler(async (req, res) => {
       const { seats } = parseOrThrow(addSeatsSchema, req.body);
       res.json(toEventDto(await service.addSeats(req.params.id, seats)));
+    }),
+  );
+
+  router.post(
+    '/:id/cancel',
+    adminOnly,
+    asyncHandler(async (req, res) => {
+      const { reason } = parseOrThrow(cancelEventSchema, req.body);
+      const { event, ...summary } = await service.cancel(req.params.id, reason);
+      res.json({ event: toEventDto(event), ...summary });
     }),
   );
 
