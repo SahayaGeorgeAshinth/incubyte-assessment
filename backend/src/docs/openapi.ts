@@ -931,5 +931,34 @@ export const openApiDocument = {
         responses: { 200: { description: 'OK', content: json(ref('AdminStats')) }, 401: R[401], 403: R[403] },
       },
     },
+    '/admin/email-check': {
+      post: {
+        tags: ['Admin'],
+        summary: 'Send a test email to check delivery (admin)',
+        description:
+          "Sends one test email to `to`, or to the admin's own address. A 502 carries the email service's own reason (never the key); a 503 means email isn't set up.",
+        requestBody: {
+          content: json({ type: 'object', properties: { to: { type: 'string', format: 'email' } } }),
+        },
+        responses: {
+          200: {
+            description: 'Sent',
+            content: json({
+              type: 'object',
+              properties: { sent: { type: 'boolean' }, to: { type: 'string', format: 'email' } },
+              required: ['sent', 'to'],
+            }),
+          },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          502: {
+            description: 'The email service refused the email or could not be reached',
+            content: json(ref('Error')),
+          },
+          503: { description: 'Email is not set up on the server', content: json(ref('Error')) },
+        },
+      },
+    },
   },
 } as const;

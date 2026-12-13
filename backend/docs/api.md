@@ -99,6 +99,7 @@ case-insensitively.
 
 ## Admin (admin only)
 - `GET /api/admin/stats` -> 200 sales totals and per-event figures.
+- `POST /api/admin/email-check` `{ to? }` -> 200 `{ sent, to }` after sending a test email (to the admin by default); 502 with the email service's own reason when it refuses; 503 when email isn't set up.
 - `GET /api/admin/events/:id/attendees` -> 200 `{ event, totalTickets, attendees: [{ bookingId, name, email,
   tickets, bookedAt }] }` for confirmed bookings, oldest first. `?format=csv` returns `text/csv` with formula
   injection neutralised. 404 if the event does not exist; 400 for another format. Each attendee also has

@@ -89,8 +89,14 @@ export class EmailNotifier implements Notifier {
 export function notifiersFromConfig(
   config: EmailConfig | undefined,
   fetchFn?: FetchFn,
-): { resetNotifier: PasswordResetNotifier; notifier: Notifier } {
-  if (!config) return { resetNotifier: new LogResetNotifier(), notifier: new LogNotifier() };
+): { resetNotifier: PasswordResetNotifier; notifier: Notifier; emailSender?: EmailSender } {
+  if (!config) {
+    return { resetNotifier: new LogResetNotifier(), notifier: new LogNotifier(), emailSender: undefined };
+  }
   const sender = new BrevoEmailSender(config, fetchFn);
-  return { resetNotifier: new EmailResetNotifier(sender), notifier: new EmailNotifier(sender) };
+  return {
+    resetNotifier: new EmailResetNotifier(sender),
+    notifier: new EmailNotifier(sender),
+    emailSender: sender,
+  };
 }

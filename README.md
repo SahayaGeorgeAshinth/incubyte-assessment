@@ -81,6 +81,9 @@ Each of these was built test first (a `test: ... (red)` commit, then `feat: ... 
   `false`, and the forgot-password answer says `emailDelivery: false` with a plain "no reset link will arrive"
   message, so the site never promises an email it can't send. Setting only one of the two stops the server at
   startup. Links point to `APP_URL`, then Render's `RENDER_EXTERNAL_URL`, then the first `CORS_ORIGIN`.
+- **Checking delivery:** a reset email is sent in the background, so a refusal only reaches the server log. The
+  Sales dashboard's "Send test email" (`POST /api/admin/email-check`) sends one test email and shows Brevo's own
+  reason when it refuses, such as an unknown key or a blocked IP address.
 
 ### Change password and signing out other devices
 
@@ -288,15 +291,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 356 tests, real Postgres
-cd frontend && npm test                                 # 212 tests
+cd backend && createdb booking_test && npm test        # 366 tests, real Postgres
+cd frontend && npm test                                 # 215 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 356 | 97.99% | 90.5% | 98.44% | 98.6% |
-| Frontend | 212 | 93% | 86.71% | 93.19% | 96.32% |
+| Backend | 366 | 98.04% | 90.41% | 98.45% | 98.64% |
+| Frontend | 215 | 93.06% | 86.78% | 93.24% | 96.36% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker

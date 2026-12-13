@@ -1,3 +1,4 @@
+import { EmailCheck } from '../components/EmailCheck'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { adminApi } from '../api'
 import { errorMessage } from '../api/client'
@@ -129,6 +130,8 @@ export function StatsPage() {
           )}
         </>
       )}
+
+      <EmailCheck />
     </section>
   )
 }

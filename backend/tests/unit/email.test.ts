@@ -87,6 +87,14 @@ describe('notifiersFromConfig', () => {
     expect(notifier).toBeInstanceOf(LogNotifier);
   });
 
+  it('offers no email sender to check when no email service is configured', () => {
+    expect(notifiersFromConfig(undefined).emailSender).toBeUndefined();
+  });
+
+  it('offers the Brevo sender so admins can check delivery', () => {
+    expect(notifiersFromConfig(config, okFetch()).emailSender).toBeInstanceOf(BrevoEmailSender);
+  });
+
   it('emails when Brevo is configured', () => {
     const { resetNotifier, notifier } = notifiersFromConfig(config, okFetch());
     expect(resetNotifier).toBeInstanceOf(EmailResetNotifier);
