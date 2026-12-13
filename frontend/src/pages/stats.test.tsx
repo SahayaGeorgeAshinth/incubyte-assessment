@@ -45,6 +45,28 @@ function stats(events: EventStats[], totals: Partial<AdminStats['totals']> = {})
 }
 
 describe('admin sales dashboard', () => {
+  it('writes large counts with thousands separators, like the rest of the app', async () => {
+    signIn(admin)
+    mockApi({
+      ...asAdmin,
+      'GET /admin/stats': {
+        body: stats([row({ name: 'Big Final', seatsSold: 1200, seatsAvailable: 800, capacity: 2000 })], {
+          ticketsSold: 1200,
+          seatsAvailable: 1913,
+          confirmedBookings: 1500,
+        }),
+      },
+    })
+    renderApp('/admin/stats')
+
+    const sold = await screen.findByRole('group', { name: 'Tickets sold' })
+    expect(within(sold).getByText((1200).toLocaleString())).toBeInTheDocument()
+    expect(within(sold).getByText(`${(1913).toLocaleString()} seats still available`)).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Bookings' })).getByText((1500).toLocaleString())).toBeInTheDocument()
+    const bigRow = screen.getByRole('row', { name: /Big Final/ })
+    expect(within(bigRow).getByText(`${(1200).toLocaleString()} / ${(2000).toLocaleString()}`)).toBeInTheDocument()
+  })
+
   it('shows headline totals: revenue, tickets sold, occupancy and bookings', async () => {
     signIn(admin)
     mockApi({
