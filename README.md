@@ -260,14 +260,14 @@ npm run dev
 
 ```bash
 cd backend && createdb booking_test && npm test        # 332 tests, real Postgres
-cd frontend && npm test                                 # 182 tests
+cd frontend && npm test                                 # 190 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
 | Backend | 332 | 98.08% | 90.06% | 99.17% | 98.53% |
-| Frontend | 182 | 90.29% | 84.14% | 90.02% | 93.96% |
+| Frontend | 190 | 90.45% | 84.42% | 90.24% | 93.99% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker
@@ -331,6 +331,8 @@ The choices that shape the app are written up as short decision records in [docs
 - Add browser end-to-end tests (for example Playwright) to CI alongside the unit and integration suites.
 - Deliver notifications from a background job queue instead of in-process, so a slow mail server can never delay a request.
 - Add metrics and tracing (for example OpenTelemetry) on top of the request IDs.
+- Upgrade Prisma to version 7. `npm audit` flags two advisories in packages that only the Prisma command-line tool loads when it reads its config (not on any request path); the fix is a major version upgrade, which I chose not to rush before the deadline.
+- Clear the remaining `set-state-in-effect` lint warnings by moving data loading into a small fetching hook.
 
 ## Development process
 
