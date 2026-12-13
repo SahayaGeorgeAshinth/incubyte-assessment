@@ -273,3 +273,16 @@ it('shows admins how many people are waiting for each event', async () => {
   expect(res.body.events.find((e: { id: string }) => e.id === event.id).waitlisted).toBe(2);
   expect(res.body.totals.waitlisted).toBe(2);
 });
+
+it('stops counting a waitlist once its event has started', async () => {
+  const { event } = await soldOut();
+  await join(alice, event.id);
+  await testDb.event.update({ where: { id: event.id }, data: { dateTime: new Date(Date.now() - HOUR) } });
+
+  const res = await request(app)
+    .get('/api/admin/stats')
+    .set(...bearer(admin.token));
+
+  expect(res.body.events.find((e: { id: string }) => e.id === event.id).waitlisted).toBe(0);
+  expect(res.body.totals.waitlisted).toBe(0);
+});
