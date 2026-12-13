@@ -65,9 +65,10 @@ export class WaitlistService {
     if (count === 0) throw new NotFoundError('You are not on the waitlist for this event');
   }
 
-  async listForUser(userId: string): Promise<WaitlistPlace[]> {
+  async listForUser(userId: string, now: Date = new Date()): Promise<WaitlistPlace[]> {
+    // Once an event has started its waitlist means nothing, so it is left off.
     const entries = await this.db.waitlistEntry.findMany({
-      where: { userId },
+      where: { userId, event: { dateTime: { gt: now } } },
       orderBy: { createdAt: 'asc' },
     });
     return Promise.all(entries.map((entry) => this.place(entry)));
