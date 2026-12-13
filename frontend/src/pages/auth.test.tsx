@@ -1,6 +1,7 @@
+import QRCode from 'qrcode'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { loadSession } from '../auth/token'
 import { admin, makeToken, mockApi, renderApp, signIn, user } from '../test/utils'
 
@@ -8,6 +9,26 @@ describe('login', () => {
   it('redirects guests to login from protected pages', async () => {
     renderApp('/bookings')
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+  })
+
+  it('shows a sample e-ticket and what TicketHive offers beside the form', () => {
+    const { container } = renderApp('/login')
+    const panel = container.querySelector('aside')
+    expect(panel).not.toBeNull()
+    expect(panel).toHaveAttribute('aria-hidden', 'true')
+    expect(panel?.querySelector('[data-showcase="ticket"]')).not.toBeNull()
+    expect(panel?.querySelector('[data-showcase="ticket"] svg')).not.toBeNull()
+    expect(panel).toHaveTextContent('Your seat at every great event.')
+    expect(panel).toHaveTextContent('Admit 2')
+    expect(panel).toHaveTextContent('Checked in at the door')
+  })
+
+  it('makes the sample ticket QR a real code for the home page, so scanning it never errors', () => {
+    const create = vi.spyOn(QRCode, 'create')
+    renderApp('/login')
+    expect(create).toHaveBeenCalledWith(`${window.location.origin}/`, expect.anything())
+    expect(document.querySelectorAll('[data-showcase="qr"] rect').length).toBeGreaterThan(100)
+    create.mockRestore()
   })
 
   it('validates before calling the API', async () => {

@@ -41,9 +41,10 @@ case-insensitively.
   Everyone registers as USER; admins come from the seed (`ADMIN_EMAIL`/`ADMIN_PASSWORD`).
 - `POST /api/auth/login` `{ email, password }` -> 200 `{ token, user }`; 401 "Invalid email or password".
 - `GET /api/auth/me` -> 200 `{ user }` (protected).
-- `POST /api/auth/forgot-password` `{ email }` -> 202 `{ message }`, the same answer whether or not the account
-  exists. The reset link (`<APP_URL>/reset-password?token=...`, valid 30 minutes, single use) is written to the
-  server log until an email service is connected.
+- `POST /api/auth/forgot-password` `{ email }` -> 202 `{ message, emailDelivery }`, the same answer whether or not
+  the account exists. The reset link (`<APP_URL>/reset-password?token=...`, valid 30 minutes, single use) is written
+  to the server log until an email service is connected; until then `emailDelivery` is `false` and the message says
+  no link will arrive.
 - `POST /api/auth/reset-password` `{ token, password }` -> 200 `{ message }`; 400 "This reset link is invalid or has
   expired". Signs out every existing session.
 - `POST /api/auth/change-password` (protected) `{ currentPassword, newPassword }` -> 200 `{ token, user }`.

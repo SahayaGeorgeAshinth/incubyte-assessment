@@ -148,3 +148,9 @@ export interface PromoCodeInput { code: string; percentOff: number; eventId?: st
 
 /** POST /events/:id/promo-check */
 export interface PromoQuote { code: string; percentOff: number; subtotal: number; discount: number; total: number }
+
+/** POST /auth/forgot-password. emailDelivery is false while the site has no email service, so no link will arrive. */
+export interface ForgotPasswordResult {
+  message: string
+  emailDelivery?: boolean
+}

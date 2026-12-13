@@ -115,7 +115,7 @@ export function MyBookingsPage() {
       {waiting.length > 0 && (
         <section aria-labelledby="waitlist-heading" className="card mb-6 p-5">
           <h2 id="waitlist-heading" className="font-semibold text-slate-900">Waitlist</h2>
-          <p className="mt-1 text-sm text-slate-600">These events are sold out. We'll tell you as soon as seats free up.</p>
+          <p className="mt-1 text-sm text-slate-600">These events are sold out. If seats free up, they go back on sale on the Events page.</p>
           <ul className="mt-4 divide-y divide-slate-100">
             {waiting.map((w) => (
               <li key={w.eventId} className="flex items-center justify-between gap-4 py-3">

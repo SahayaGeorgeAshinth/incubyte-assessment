@@ -6,6 +6,7 @@ import { bearer, createAdmin, registerUser, TestUser } from '../helpers/auth';
 
 /** Captures reset links instead of sending email. */
 class CapturingNotifier implements PasswordResetNotifier {
+  readonly deliversEmail = true;
   sent: { email: string; link: string }[] = [];
   async sendResetLink(user: { email: string }, link: string): Promise<void> {
     this.sent.push({ email: user.email, link });
@@ -17,6 +18,8 @@ class CapturingNotifier implements PasswordResetNotifier {
 }
 
 const GENERIC = 'If an account exists for that email, we have sent a password reset link to it.';
+const NO_EMAIL =
+  "Email isn't switched on for this site yet, so no reset link will arrive. Please contact the event team to get back in.";
 const INVALID = 'This reset link is invalid or has expired';
 
 let notifier: CapturingNotifier;
@@ -38,11 +41,24 @@ const login = (email: string, password: string) =>
   request(app).post('/api/auth/login').send({ email, password });
 
 describe('POST /api/auth/forgot-password', () => {
+  it('says plainly that no email will arrive when email is not switched on', async () => {
+    const logOnly = createApp({
+      resetNotifier: new LogResetNotifier(() => undefined),
+      appUrl: 'https://tickets.example.com',
+    });
+    await registerUser(logOnly, { email: 'bob@example.com', password: 'OldPassword1' });
+    for (const email of ['bob@example.com', 'nobody@example.com']) {
+      const res = await request(logOnly).post('/api/auth/forgot-password').send({ email });
+      expect(res.status).toBe(202);
+      expect(res.body).toEqual({ message: NO_EMAIL, emailDelivery: false });
+    }
+  });
+
   it('sends a single-use reset link for a known email and answers generically', async () => {
     const res = await forgot('Alice@Example.com ');
 
     expect(res.status).toBe(202);
-    expect(res.body).toEqual({ message: GENERIC });
+    expect(res.body).toEqual({ message: GENERIC, emailDelivery: true });
     expect(notifier.sent).toHaveLength(1);
     expect(notifier.sent[0].email).toBe('alice@example.com');
     expect(notifier.sent[0].link).toMatch(
@@ -54,7 +70,7 @@ describe('POST /api/auth/forgot-password', () => {
     const res = await forgot('nobody@example.com');
 
     expect(res.status).toBe(202);
-    expect(res.body).toEqual({ message: GENERIC });
+    expect(res.body).toEqual({ message: GENERIC, emailDelivery: true });
     expect(notifier.sent).toHaveLength(0);
   });
 
@@ -176,7 +192,10 @@ describe('reset link delivery', () => {
   it('still answers 202 when delivery fails, and logs the failure without the link', async () => {
     const errors: unknown[][] = [];
     const spy = jest.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
-    const failing: PasswordResetNotifier = { sendResetLink: () => Promise.reject(new Error('SMTP down')) };
+    const failing: PasswordResetNotifier = {
+      deliversEmail: true,
+      sendResetLink: () => Promise.reject(new Error('SMTP down')),
+    };
     const brokenApp = createApp({ resetNotifier: failing, appUrl: 'https://tickets.example.com' });
 
     const res = await request(brokenApp)

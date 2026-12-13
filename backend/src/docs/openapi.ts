@@ -369,7 +369,8 @@ export const openApiDocument = {
         summary: 'Request a password reset link (same answer whether or not the account exists)',
         description:
           'Sends a single-use link that expires in 30 minutes. Until an email service is connected, the link is ' +
-          'written to the server log.',
+          'written to the server log and the answer says so, with `emailDelivery: false`, instead of claiming an ' +
+          'email was sent.',
         security: [],
         requestBody: {
           required: true,
@@ -379,7 +380,18 @@ export const openApiDocument = {
             properties: { email: { type: 'string', format: 'email' } },
           }),
         },
-        responses: { 202: { description: 'Accepted', content: message }, 400: R[400], 429: R[429] },
+        responses: {
+          202: {
+            description: 'Accepted',
+            content: json({
+              type: 'object',
+              required: ['message', 'emailDelivery'],
+              properties: { message: { type: 'string' }, emailDelivery: { type: 'boolean' } },
+            }),
+          },
+          400: R[400],
+          429: R[429],
+        },
       },
     },
     '/auth/reset-password': {

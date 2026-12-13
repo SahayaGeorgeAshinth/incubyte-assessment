@@ -77,7 +77,10 @@ Each of these was built test first (a `test: ... (red)` commit, then `feat: ... 
 - **How the link is delivered:** no email service is connected, so the default `LogResetNotifier` writes the link
   to the server log (`[password-reset] Reset link for ...`). On Render that is the service's Logs tab; locally it is
   the backend terminal. Links point to `APP_URL`, then Render's `RENDER_EXTERNAL_URL`, then the first
-  `CORS_ORIGIN`. To send real email, implement the one-method `PasswordResetNotifier` interface.
+  `CORS_ORIGIN`. Because it can't reach an inbox, the log notifier sets `deliversEmail: false`, and the
+  forgot-password answer then says `emailDelivery: false` with a plain "no reset link will arrive" message, so the
+  site never promises an email it can't send. To send real email, implement `PasswordResetNotifier` with
+  `deliversEmail: true`. The waitlist copy likewise says seats go back on sale rather than promising a message.
 
 ### Change password and signing out other devices
 
@@ -282,15 +285,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 344 tests, real Postgres
-cd frontend && npm test                                 # 200 tests
+cd backend && createdb booking_test && npm test        # 345 tests, real Postgres
+cd frontend && npm test                                 # 211 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 344 | 98.12% | 90.05% | 99.18% | 98.55% |
-| Frontend | 200 | 90.68% | 84.72% | 90.53% | 94.17% |
+| Backend | 345 | 98.12% | 90.11% | 99.19% | 98.56% |
+| Frontend | 211 | 93% | 86.71% | 93.19% | 96.32% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker

@@ -49,7 +49,7 @@ export function EventsPage() {
     try {
       const place = await waitlistApi.join(ev.id)
       setPlaces((p) => ({ ...p, [ev.id]: place.position }))
-      toast.success(`You're on the waitlist for ${ev.name}. We'll tell you when seats free up.`)
+      toast.success(`You're on the waitlist for ${ev.name}. If seats free up, they go back on sale here.`)
     } catch (err) {
       toast.error(errorMessage(err))
       refresh()

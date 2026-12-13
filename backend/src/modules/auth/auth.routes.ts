@@ -12,6 +12,10 @@ import {
 import { AuthService } from './auth.service';
 import { PasswordResetService } from './passwordReset.service';
 
+const RESET_SENT = 'If an account exists for that email, we have sent a password reset link to it.';
+const RESET_NOT_EMAILED =
+  "Email isn't switched on for this site yet, so no reset link will arrive. Please contact the event team to get back in.";
+
 export function authRouter(
   service: AuthService,
   resets: PasswordResetService,
@@ -37,9 +41,14 @@ export function authRouter(
     '/forgot-password',
     asyncHandler(async (req, res) => {
       await resets.requestReset(parseOrThrow(forgotPasswordSchema, req.body).email);
+      // Same answer whether or not the account exists, but never claim an email was sent when none can be.
       res
         .status(202)
-        .json({ message: 'If an account exists for that email, we have sent a password reset link to it.' });
+        .json(
+          resets.deliversEmail
+            ? { message: RESET_SENT, emailDelivery: true }
+            : { message: RESET_NOT_EMAILED, emailDelivery: false },
+        );
     }),
   );
 

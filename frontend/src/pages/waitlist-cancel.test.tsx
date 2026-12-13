@@ -30,7 +30,7 @@ describe('waitlist on the events page', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Join the waitlist for Sold Show' }))
 
-    expect(await screen.findByText("You're on the waitlist for Sold Show. We'll tell you when seats free up.")).toBeInTheDocument()
+    expect(await screen.findByText("You're on the waitlist for Sold Show. If seats free up, they go back on sale here.")).toBeInTheDocument()
     expect(screen.getByText('#4 on the waitlist')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Leave the waitlist for Sold Show' }))
     expect(await screen.findByRole('button', { name: 'Join the waitlist for Sold Show' })).toBeInTheDocument()
