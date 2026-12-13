@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { bookingsApi } from '../api'
-import { errorMessage } from '../api/client'
+import { errorMessage, saveFile } from '../api/client'
 import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, SkeletonGrid } from '../components/ui'
@@ -31,7 +31,20 @@ export function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('upcoming')
   const [target, setTarget] = useState<Booking | null>(null)
   const [busy, setBusy] = useState(false)
+  const [downloading, setDownloading] = useState<string | null>(null)
   const toast = useToast()
+
+  const addToCalendar = async (b: Booking) => {
+    if (downloading) return
+    setDownloading(b.id)
+    try {
+      saveFile(await bookingsApi.calendar(b.id), `tickethive-${b.event.code}.ics`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setDownloading(null)
+    }
+  }
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -123,6 +136,12 @@ export function MyBookingsPage() {
                     <p className="text-lg font-semibold text-slate-900 tabular-nums">{formatMoney(b.totalPrice)}</p>
                     <p className="text-xs text-slate-500">{b.tickets} ticket{b.tickets === 1 ? '' : 's'}</p>
                   </div>
+                  {b.status === 'CONFIRMED' && (
+                    <button type="button" className="btn-secondary" disabled={downloading === b.id}
+                      onClick={() => addToCalendar(b)} aria-label={`Add ${b.event.name} to calendar`}>
+                      {downloading === b.id ? 'Saving…' : 'Add to calendar'}
+                    </button>
+                  )}
                   {b.status === 'CONFIRMED' && (
                     <button type="button" className="btn-secondary" disabled={!cancellable}
                       title={cancellable ? undefined : 'Bookings can only be cancelled before the event starts'}

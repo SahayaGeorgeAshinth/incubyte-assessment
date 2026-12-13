@@ -36,52 +36,75 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
+  headers?: Record<string, string>
 }
 
-export async function request<T>(path: string, { method = 'GET', body, signal }: RequestOptions = {}): Promise<T> {
+async function send(path: string, { method = 'GET', body, signal, headers: extra }: RequestOptions, accept: string) {
   const token = getToken()
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: accept, ...extra }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
-
-  let res: Response
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    const res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     })
+    return { res, token }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.")
   }
+}
 
+function parseJson(text: string): unknown {
+  if (!text) return undefined
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { res, token } = await send(path, options, 'application/json')
   if (res.status === 204) return undefined as T
-
-  const text = await res.text()
-  let data: unknown = undefined
-  if (text) {
-    try {
-      data = JSON.parse(text)
-    } catch {
-      data = undefined
-    }
-  }
-
-  if (!res.ok) {
-    const payload = (data ?? {}) as { error?: unknown; message?: unknown; details?: unknown }
-    const message =
-      (typeof payload.error === 'string' && payload.error) ||
-      (typeof payload.message === 'string' && payload.message) ||
-      FALLBACK_MESSAGES[res.status] ||
-      'Something went wrong. Please try again.'
-    const details = Array.isArray(payload.details) ? (payload.details as FieldError[]) : []
-    // Only an authenticated call that is rejected means the session is dead; a failed login is not.
-    if (res.status === 401 && token) onUnauthorized()
-    throw new ApiError(res.status, message, details)
-  }
+  const data = parseJson(await res.text())
+  if (!res.ok) throw toApiError(res.status, data, token)
   return data as T
+}
+
+/** Fetches a file (calendar, CSV) with the session token, for a save-as download. */
+export async function download(path: string, signal?: AbortSignal): Promise<Blob> {
+  const { res, token } = await send(path, { signal }, '*/*')
+  if (!res.ok) throw toApiError(res.status, parseJson(await res.text()), token)
+  return res.blob()
+}
+
+/** Hands a downloaded file to the browser as a named download. */
+export function saveFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+function toApiError(status: number, data: unknown, token: string | null): ApiError {
+  const payload = (data ?? {}) as { error?: unknown; message?: unknown; details?: unknown }
+  const message =
+    (typeof payload.error === 'string' && payload.error) ||
+    (typeof payload.message === 'string' && payload.message) ||
+    FALLBACK_MESSAGES[status] ||
+    'Something went wrong. Please try again.'
+  const details = Array.isArray(payload.details) ? (payload.details as FieldError[]) : []
+  // Only an authenticated call that is rejected means the session is dead; a failed login is not.
+  if (status === 401 && token) onUnauthorized()
+  return new ApiError(status, message, details)
 }
 
 export function errorMessage(err: unknown): string {

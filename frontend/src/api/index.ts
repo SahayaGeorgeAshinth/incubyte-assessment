@@ -1,5 +1,5 @@
-import { request } from './client'
-import type { AdminStats, AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from '../types'
+import { download, request } from './client'
+import type { AdminStats, AttendeeList, AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -39,15 +39,24 @@ export const eventsApi = {
   remove: (id: string) => request<void>(`/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSeats: (id: string, seats: number) =>
     request<EventItem>(`/events/${encodeURIComponent(id)}/add-seats`, { method: 'POST', body: { seats } }),
-  book: (id: string, tickets: number) =>
-    request<Booking>(`/events/${encodeURIComponent(id)}/book`, { method: 'POST', body: { tickets } }),
+  /** The key makes a retried request safe: the server books once and replays the result. */
+  book: (id: string, tickets: number, idempotencyKey?: string) =>
+    request<Booking>(`/events/${encodeURIComponent(id)}/book`, {
+      method: 'POST',
+      body: { tickets },
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }),
 }
 
 export const bookingsApi = {
   mine: (signal?: AbortSignal) => request<Booking[]>('/bookings/me', { signal }),
   cancel: (id: string) => request<Booking>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  calendar: (id: string) => download(`/bookings/${encodeURIComponent(id)}/calendar.ics`),
 }
 
 export const adminApi = {
   stats: (signal?: AbortSignal) => request<AdminStats>('/admin/stats', { signal }),
+  attendees: (eventId: string, signal?: AbortSignal) =>
+    request<AttendeeList>(`/admin/events/${encodeURIComponent(eventId)}/attendees`, { signal }),
+  attendeesCsv: (eventId: string) => download(`/admin/events/${encodeURIComponent(eventId)}/attendees?format=csv`),
 }
