@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import QRCode from 'qrcode'
+import { describe, expect, it, vi } from 'vitest'
 import { admin, makeBooking, makeEvent, mockApi, renderApp, signIn, user } from '../test/utils'
 
 const me = { 'GET /auth/me': { body: { user } } }
@@ -9,6 +10,7 @@ const asAdmin = { 'GET /auth/me': { body: { user: admin } } }
 describe('e-ticket on My bookings', () => {
   it('shows a QR code ticket with the reference, seats and venue', async () => {
     signIn()
+    const draw = vi.spyOn(QRCode, 'toString')
     const b = makeBooking({ id: '3f2b0c4e-1111-4000-8000-000000000000', tickets: 3, event: makeEvent({ name: 'Future Fest', venue: 'Expo Grounds' }) })
     mockApi({ ...me, 'GET /bookings/me': { body: [b] } })
     renderApp('/bookings')
@@ -16,6 +18,7 @@ describe('e-ticket on My bookings', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Ticket: Future Fest' })
     const qr = await within(dialog).findByRole('img', { name: 'QR code for booking 3F2B0C4E' })
     expect(qr.getAttribute('src')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/)
+    expect(draw).toHaveBeenCalledWith(`${window.location.origin}/check-in/3f2b0c4e-1111-4000-8000-000000000000`, expect.anything())
     expect(within(dialog).getByText('3F2B0C4E')).toBeInTheDocument()
     expect(within(dialog).getByText('3 tickets')).toBeInTheDocument()
     expect(within(dialog).getByText('Expo Grounds')).toBeInTheDocument()

@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { ticketCode, ticketQrDataUrl } from './ticket'
+import { ticketLink, ticketQrDataUrl } from './ticket'
 import { canCancel } from './events'
 import { makeBooking } from '../test/utils'
 
 describe('ticket codes', () => {
-  it('encodes the booking id behind the TicketHive prefix the door scanner expects', () => {
-    expect(ticketCode(makeBooking({ id: '3f2b0c4e-1111-4000-8000-000000000000' }))).toBe(
-      'TICKETHIVE:3f2b0c4e-1111-4000-8000-000000000000',
+  it('is a link to the door page, so a phone camera can open it', () => {
+    const b = makeBooking({ id: '3f2b0c4e-1111-4000-8000-000000000000' })
+    expect(ticketLink(b, 'https://tickethive.example.com')).toBe(
+      'https://tickethive.example.com/check-in/3f2b0c4e-1111-4000-8000-000000000000',
     )
+  })
+
+  it('points at the address the app is running on by default', () => {
+    const b = makeBooking({ id: '3f2b0c4e-1111-4000-8000-000000000000' })
+    expect(ticketLink(b)).toBe(`${window.location.origin}/check-in/3f2b0c4e-1111-4000-8000-000000000000`)
   })
 
   it('renders the code as an SVG image that needs no canvas or network', async () => {
