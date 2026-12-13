@@ -13,6 +13,7 @@ const booking = (overrides: Partial<BookingWithEvent> = {}): BookingWithEvent =>
     status: 'CONFIRMED',
     bookedAt: new Date('2027-01-01T10:00:00Z'),
     cancelledAt: null,
+    checkedInAt: null,
     idempotencyKey: null,
     event: {
       id: 'e1',
