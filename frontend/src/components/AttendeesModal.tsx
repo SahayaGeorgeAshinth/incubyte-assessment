@@ -13,24 +13,24 @@ interface Props {
 
 /** Who has a confirmed booking for one event, with a CSV export for door lists. */
 export function AttendeesModal({ event, onClose }: Props) {
+  if (!event) return null
+  // Keyed by event so each event starts with fresh state.
+  return <AttendeesDialog key={event.id} event={event} onClose={onClose} />
+}
+
+function AttendeesDialog({ event, onClose }: { event: EventItem; onClose: () => void }) {
   const [data, setData] = useState<AttendeeList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
-  const eventId = event?.id
 
   useEffect(() => {
-    if (!eventId) return
     const ctrl = new AbortController()
-    setData(null)
-    setError(null)
     adminApi
-      .attendees(eventId, ctrl.signal)
+      .attendees(event.id, ctrl.signal)
       .then(setData)
       .catch((err) => { if (!ctrl.signal.aborted) setError(errorMessage(err)) })
     return () => ctrl.abort()
-  }, [eventId])
-
-  if (!event) return null
+  }, [event.id])
 
   const exportCsv = async () => {
     if (exporting) return
