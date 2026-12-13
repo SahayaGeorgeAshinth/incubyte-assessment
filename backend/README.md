@@ -26,7 +26,7 @@ Everyone who registers through the API is a regular user; there is no way to sel
 
 ```bash
 createdb booking_test         # once; connection string lives in .env.test
-npm test                      # 356 tests, runs migrations on the test DB first
+npm test                      # 366 tests, runs migrations on the test DB first
 npm run test:coverage         # coverage report in coverage/
 ```
 

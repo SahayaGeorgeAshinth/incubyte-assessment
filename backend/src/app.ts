@@ -24,7 +24,8 @@ import { bookingRouter, eventBookingRouter } from './modules/bookings/booking.ro
 import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
 import { EventService } from './modules/events/event.service';
-import { notifiersFromConfig } from './modules/notifications/email';
+import { EmailSender, notifiersFromConfig } from './modules/notifications/email';
+import { emailCheckRouter } from './modules/notifications/emailCheck.routes';
 import { Notifier } from './modules/notifications/notifier';
 import { eventWaitlistRouter, waitlistRouter } from './modules/waitlist/waitlist.routes';
 import { WaitlistService } from './modules/waitlist/waitlist.service';
@@ -40,6 +41,8 @@ export interface AppDependencies {
   resetNotifier: PasswordResetNotifier;
   /** Tells guests about cancelled events and freed seats: emailed when Brevo is configured, otherwise logged. */
   notifier: Notifier;
+  /** Sends email when Brevo is configured; lets admins check delivery. Undefined when email isn't set up. */
+  emailSender?: EmailSender;
   /** Public website URL that reset links point to. */
   appUrl: string;
   /** Directory of a built SPA to serve alongside the API; omit to serve the API only. */
@@ -116,6 +119,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
   app.use('/api/waitlist', requireAuth, waitlistRouter(waitlist));
   app.use('/api/admin/promo-codes', requireAuth, adminOnly, promoAdminRouter(promos));
+  app.use('/api/admin/email-check', requireAuth, adminOnly, emailCheckRouter(deps.emailSender));
   app.use(
     '/api/admin',
     requireAuth,

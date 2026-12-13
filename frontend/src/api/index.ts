@@ -72,6 +72,8 @@ export const adminApi = {
   deactivatePromoCode: (id: string) =>
     request<PromoCode>(`/admin/promo-codes/${encodeURIComponent(id)}/deactivate`, { method: 'POST' }),
   stats: (signal?: AbortSignal) => request<AdminStats>('/admin/stats', { signal }),
+  emailCheck: (to?: string) =>
+    request<{ sent: true; to: string }>('/admin/email-check', { method: 'POST', body: to ? { to } : {} }),
   attendees: (eventId: string, signal?: AbortSignal) =>
     request<AttendeeList>(`/admin/events/${encodeURIComponent(eventId)}/attendees`, { signal }),
   attendeesCsv: (eventId: string) => download(`/admin/events/${encodeURIComponent(eventId)}/attendees?format=csv`),
