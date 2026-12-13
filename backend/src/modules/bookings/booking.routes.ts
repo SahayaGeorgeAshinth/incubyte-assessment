@@ -3,7 +3,7 @@ import { currentUser } from '../../middleware/auth';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { parseOrThrow } from '../../utils/validation';
 import { toBookingDto } from './booking.dto';
-import { bookTicketsSchema } from './booking.schemas';
+import { bookTicketsSchema, parseIdempotencyKey } from './booking.schemas';
 import { BookingService } from './booking.service';
 
 /** POST /api/events/:id/book — mounted on the events path, behind `authenticate`. */
@@ -13,8 +13,10 @@ export function eventBookingRouter(service: BookingService): Router {
     '/:id/book',
     asyncHandler(async (req, res) => {
       const { tickets } = parseOrThrow(bookTicketsSchema, req.body);
-      const booking = await service.book(currentUser(req).id, req.params.id, tickets);
-      res.status(201).json(toBookingDto(booking));
+      const key = parseIdempotencyKey(req.get('Idempotency-Key'));
+      const { booking, replayed } = await service.book(currentUser(req).id, req.params.id, tickets, key);
+      if (replayed) res.set('Idempotent-Replayed', 'true');
+      res.status(replayed ? 200 : 201).json(toBookingDto(booking));
     }),
   );
   return router;

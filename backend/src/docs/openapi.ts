@@ -329,7 +329,18 @@ export const openApiDocument = {
       parameters: [idParam('Event')],
       post: {
         tags: ['Bookings'],
-        summary: 'Book tickets (atomic, never oversells)',
+        summary: 'Book tickets (atomic, never oversells, safe to retry with an Idempotency-Key)',
+        parameters: [
+          {
+            name: 'Idempotency-Key',
+            in: 'header',
+            required: false,
+            description:
+              'Optional client-generated id for this booking attempt (a UUID is ideal). Sending the same key again ' +
+              'returns the original booking with status 200 and `Idempotent-Replayed: true` instead of booking twice.',
+            schema: { type: 'string', pattern: '^[A-Za-z0-9_.:-]{1,100}$' },
+          },
+        ],
         requestBody: {
           required: true,
           content: json({
@@ -339,11 +350,16 @@ export const openApiDocument = {
           }),
         },
         responses: {
+          200: {
+            description: 'Replay of an earlier request with the same Idempotency-Key',
+            content: json(ref('Booking')),
+          },
           201: { description: 'Booked', content: json(ref('Booking')) },
           400: R[400],
           401: R[401],
           404: R[404],
           409: error('Not enough seats, sold out, or event started'),
+          422: error('Idempotency-Key already used for a different booking request'),
         },
       },
     },

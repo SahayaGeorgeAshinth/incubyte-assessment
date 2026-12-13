@@ -1,8 +1,22 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../errors/HttpError';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableEntityError,
+} from '../../errors/HttpError';
 import { BookingWithEvent } from './booking.dto';
 
 type Tx = Prisma.TransactionClient;
+
+/** The outcome of a booking request; `replayed` is true when an idempotency key matched an earlier booking. */
+export interface BookingResult {
+  booking: BookingWithEvent;
+  replayed: boolean;
+}
+
+const isUniqueViolation = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
 /**
  * Booking rules. Seat changes use conditional, single-statement updates inside a
@@ -12,7 +26,40 @@ type Tx = Prisma.TransactionClient;
 export class BookingService {
   constructor(private readonly db: PrismaClient) {}
 
-  book(userId: string, eventId: string, tickets: number): Promise<BookingWithEvent> {
+  /**
+   * Books tickets. With an idempotency key, a repeat of the same request returns the
+   * original booking instead of booking again; the per-user unique index on the key
+   * settles races between identical requests (the loser's transaction rolls back).
+   */
+  async book(
+    userId: string,
+    eventId: string,
+    tickets: number,
+    idempotencyKey?: string,
+  ): Promise<BookingResult> {
+    if (idempotencyKey) {
+      const earlier = await this.findByIdempotencyKey(userId, idempotencyKey);
+      if (earlier) return this.replay(earlier, eventId, tickets);
+    }
+    try {
+      return {
+        booking: await this.reserveAndCreate(userId, eventId, tickets, idempotencyKey),
+        replayed: false,
+      };
+    } catch (err) {
+      if (!idempotencyKey || !isUniqueViolation(err)) throw err;
+      const winner = await this.findByIdempotencyKey(userId, idempotencyKey);
+      if (!winner) throw err;
+      return this.replay(winner, eventId, tickets);
+    }
+  }
+
+  private reserveAndCreate(
+    userId: string,
+    eventId: string,
+    tickets: number,
+    idempotencyKey?: string,
+  ): Promise<BookingWithEvent> {
     return this.db.$transaction(async (tx) => {
       const now = new Date();
       const reserved = await tx.event.updateMany({
@@ -32,6 +79,7 @@ export class BookingService {
           tickets,
           unitPrice: event.price,
           totalPrice: event.price.mul(tickets),
+          idempotencyKey,
         },
         include: { event: true },
       });
@@ -69,6 +117,23 @@ export class BookingService {
       });
       return tx.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { event: true } });
     });
+  }
+
+  private findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<BookingWithEvent | null> {
+    return this.db.booking.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey } },
+      include: { event: true },
+    });
+  }
+
+  /** A key may only ever stand for one request; reusing it for another is a client bug. */
+  private replay(earlier: BookingWithEvent, eventId: string, tickets: number): BookingResult {
+    if (earlier.eventId !== eventId || earlier.tickets !== tickets) {
+      throw new UnprocessableEntityError(
+        'This Idempotency-Key was already used for a different booking request',
+      );
+    }
+    return { booking: earlier, replayed: true };
   }
 
   /** Works out which rule a failed conditional update broke, for a precise error message. */
