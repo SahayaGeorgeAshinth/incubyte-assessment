@@ -1,5 +1,5 @@
 import { download, request } from './client'
-import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventFilters, EventInput, EventItem, User } from '../types'
+import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, User, WaitlistEntry, WaitlistPlace } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -39,6 +39,9 @@ export const eventsApi = {
   remove: (id: string) => request<void>(`/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSeats: (id: string, seats: number) =>
     request<EventItem>(`/events/${encodeURIComponent(id)}/add-seats`, { method: 'POST', body: { seats } }),
+  /** Organiser cancels the event: its bookings are cancelled and guests are told. */
+  cancel: (id: string, reason?: string) =>
+    request<EventCancellation>(`/events/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: reason?.trim() ? { reason: reason.trim() } : {} }),
   /** The key makes a retried request safe: the server books once and replays the result. */
   book: (id: string, tickets: number, idempotencyKey?: string) =>
     request<Booking>(`/events/${encodeURIComponent(id)}/book`, {
@@ -52,6 +55,12 @@ export const bookingsApi = {
   mine: (signal?: AbortSignal) => request<Booking[]>('/bookings/me', { signal }),
   cancel: (id: string) => request<Booking>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   calendar: (id: string) => download(`/bookings/${encodeURIComponent(id)}/calendar.ics`),
+}
+
+export const waitlistApi = {
+  mine: (signal?: AbortSignal) => request<WaitlistEntry[]>('/waitlist/me', { signal }),
+  join: (eventId: string) => request<WaitlistPlace>(`/events/${encodeURIComponent(eventId)}/waitlist`, { method: 'POST' }),
+  leave: (eventId: string) => request<void>(`/events/${encodeURIComponent(eventId)}/waitlist`, { method: 'DELETE' }),
 }
 
 export const adminApi = {

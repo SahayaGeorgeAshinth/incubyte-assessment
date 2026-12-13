@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { eventsApi } from '../api'
+import { eventsApi, waitlistApi } from '../api'
 import { errorMessage } from '../api/client'
 import { BookingModal } from '../components/BookingModal'
 import { EventCard } from '../components/EventCard'
@@ -29,6 +29,48 @@ export function EventsPage() {
   const [booking, setBooking] = useState<EventItem | null>(null)
   const [showFilters, setShowFilters] = useState(() => activeFilterCount(filtersFromParams(params)) > 0)
   const toast = useToast()
+  // eventId -> your place in line. Loaded quietly: the events list works without it.
+  const [places, setPlaces] = useState<Record<string, number>>({})
+  const [waitBusy, setWaitBusy] = useState<string | null>(null)
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    waitlistApi
+      .mine(ctrl.signal)
+      .then((list) => {
+        if (Array.isArray(list)) setPlaces(Object.fromEntries(list.map((p) => [p.eventId, p.position])))
+      })
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [reload])
+
+  const joinWaitlist = async (ev: EventItem) => {
+    setWaitBusy(ev.id)
+    try {
+      const place = await waitlistApi.join(ev.id)
+      setPlaces((p) => ({ ...p, [ev.id]: place.position }))
+      toast.success(`You're on the waitlist for ${ev.name}. We'll tell you when seats free up.`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+      refresh()
+    } finally {
+      setWaitBusy(null)
+    }
+  }
+
+  const leaveWaitlist = async (ev: EventItem) => {
+    setWaitBusy(ev.id)
+    try {
+      await waitlistApi.leave(ev.id)
+      setPlaces(({ [ev.id]: _gone, ...rest }) => rest)
+      toast.info(`You've left the waitlist for ${ev.name}.`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+      refresh()
+    } finally {
+      setWaitBusy(null)
+    }
+  }
 
   const debounced = useDebounced(form, 350)
   const errors = useMemo(() => validateFilters(form), [form])
@@ -162,7 +204,10 @@ export function EventsPage() {
         )
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {sorted!.map((ev) => <EventCard key={ev.id} event={ev} onBook={setBooking} />)}
+          {sorted!.map((ev) => (
+            <EventCard key={ev.id} event={ev} onBook={setBooking}
+              waitlist={{ position: places[ev.id], busy: waitBusy === ev.id, onJoin: joinWaitlist, onLeave: leaveWaitlist }} />
+          ))}
         </div>
       )}
 

@@ -17,7 +17,9 @@ describe('events dashboard', () => {
     expect(await screen.findByText('Jazz Night')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Book tickets for Jazz Night' })).toBeEnabled()
     expect(screen.getByText('Only 3 left')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sold out: Sold Show' })).toBeDisabled()
+    // A sold-out event can't be booked; it offers a place on its waitlist instead.
+    expect(screen.queryByRole('button', { name: /Book tickets for Sold Show/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Join the waitlist for Sold Show' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Already started: Old Show' })).toBeDisabled()
     expect(screen.getByText('4 events')).toBeInTheDocument()
   })
