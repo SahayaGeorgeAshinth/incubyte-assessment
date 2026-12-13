@@ -121,11 +121,16 @@ Each of these was built test first (a `test: ... (red)` commit, then `feat: ... 
 
 - **What:** a "Ticket" button on each confirmed booking shows an e-ticket with a QR code, the 8-character
   reference, seats, venue and, once used, the check-in time. Admins get a "Check-in" button per event that opens
-  the door screen. Served by `POST /admin/events/:id/check-in` and `DELETE /admin/events/:id/check-in/:bookingId`.
+  the door screen. Door staff can also point a phone camera at the QR: it opens a page for that ticket with the
+  guest, seats and event and a single "Check in" button. Served by `GET /admin/tickets/:bookingId`,
+  `POST /admin/events/:id/check-in` and `DELETE /admin/events/:id/check-in/:bookingId`.
 - **Why:** a booking system is only finished when guests can get in, and organisers need to know a ticket can't be
   used twice.
-- **How:** the QR code holds `TICKETHIVE:<booking id>` and is drawn in the browser as an SVG, so the code never
-  leaves the page. The door screen accepts the QR text, the bare booking id or the reference, and works with
+- **How:** the QR code holds a link, `https://<site>/check-in/<booking id>`, and is drawn in the browser as an
+  SVG. A phone camera only offers to open a QR that holds a web link, so plain text would show "No usable data
+  found". Opening the link only shows the ticket; nobody is checked in until staff press the button, and a guest
+  who opens their own ticket is told to show it at the door. The door screen accepts the link, the older
+  `TICKETHIVE:<booking id>` text, the bare booking id or the reference, and works with
   handheld scanners that type the code and press Enter: the box clears and refocuses after each guest, and a
   refused code stays selected so it can be corrected.
   - A ticket checks in exactly once. The check-in is one conditional `UPDATE ... WHERE checkedInAt IS NULL`, so
@@ -277,15 +282,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 338 tests, real Postgres
-cd frontend && npm test                                 # 190 tests
+cd backend && createdb booking_test && npm test        # 344 tests, real Postgres
+cd frontend && npm test                                 # 200 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 338 | 98.09% | 90.11% | 99.18% | 98.54% |
-| Frontend | 190 | 90.45% | 84.42% | 90.24% | 93.99% |
+| Backend | 344 | 98.12% | 90.05% | 99.18% | 98.55% |
+| Frontend | 200 | 90.68% | 84.72% | 90.53% | 94.17% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker

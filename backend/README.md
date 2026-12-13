@@ -26,7 +26,7 @@ Everyone who registers through the API is a regular user; there is no way to sel
 
 ```bash
 createdb booking_test         # once; connection string lives in .env.test
-npm test                      # 338 tests, runs migrations on the test DB first
+npm test                      # 344 tests, runs migrations on the test DB first
 npm run test:coverage         # coverage report in coverage/
 ```
 
@@ -64,7 +64,8 @@ everything except register, login, forgot password, reset password, health and v
 | GET | `/bookings/:id/calendar.ics` | booking owner |
 | GET | `/admin/stats` (seats sold, revenue, occupancy) | admin |
 | GET | `/admin/events/:id/attendees` (`?format=csv`) | admin |
-| POST | `/admin/events/:id/check-in` (QR text, booking id or reference) | admin |
+| GET | `/admin/tickets/:bookingId` (one ticket and its event, from the QR link) | admin |
+| POST | `/admin/events/:id/check-in` (QR link, booking id or reference) | admin |
 | DELETE | `/admin/events/:id/check-in/:bookingId` (undo) | admin |
 | POST | `/events/:id/cancel` (organiser cancellation, optional reason) | admin |
 | POST / DELETE | `/events/:id/waitlist` (join or leave a sold-out event's waitlist) | user |
