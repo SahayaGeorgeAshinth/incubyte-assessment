@@ -47,7 +47,7 @@ table truncated before each test. The latest run is in [docs/test-report.md](doc
 ## API
 
 Full contract with request and response shapes: [docs/api.md](docs/api.md). All endpoints are under `/api`;
-everything except register, login, forgot password, reset password and health needs `Authorization: Bearer <token>`.
+everything except register, login, forgot password, reset password, health and version needs `Authorization: Bearer <token>`.
 
 | Method | Path | Who |
 | --- | --- | --- |

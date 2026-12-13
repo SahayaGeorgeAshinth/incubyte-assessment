@@ -11,6 +11,36 @@ describe('app basics', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
+  describe('GET /api/version', () => {
+    const original = process.env.RENDER_GIT_COMMIT;
+    afterEach(() => {
+      if (original === undefined) delete process.env.RENDER_GIT_COMMIT;
+      else process.env.RENDER_GIT_COMMIT = original;
+    });
+
+    it('reports the deployed commit so a deploy can be confirmed', async () => {
+      process.env.RENDER_GIT_COMMIT = '0ad3c6eb2e36f87b489d3d40c3165350761cab88';
+
+      const res = await request(createApp()).get('/api/version');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ commit: '0ad3c6eb2e36f87b489d3d40c3165350761cab88' });
+    });
+
+    it('reports a null commit when the host does not provide one', async () => {
+      delete process.env.RENDER_GIT_COMMIT;
+
+      const res = await request(createApp()).get('/api/version');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ commit: null });
+    });
+
+    it('needs no sign-in', async () => {
+      expect((await request(app).get('/api/version')).status).toBe(200);
+    });
+  });
+
   it('returns a JSON 404 for unknown routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
 
