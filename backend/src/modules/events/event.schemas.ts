@@ -115,7 +115,8 @@ export const cancelEventSchema = z.object({
     .trim()
     .max(500, 'Reason must be at most 500 characters')
     .optional()
-    .transform((value) => (value ? value : null)),
+    // Line breaks and tabs become single spaces, so the reason reads cleanly in notices and logs.
+    .transform((value) => value?.replace(/\s+/g, ' ').trim() || null),
 });
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
