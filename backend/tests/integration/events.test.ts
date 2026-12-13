@@ -315,6 +315,44 @@ describe('POST /api/events/:id/add-seats', () => {
     expect((await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(10);
   });
 
+  it('refuses to push an event past 1,000,000 seats with 409 and leaves seats unchanged', async () => {
+    const event = await insertEvent({ seatsAvailable: 950_000 });
+
+    const res = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(...bearer(admin.token))
+      .send({ seats: 60_000 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('An event can have at most 1000000 seats available; it has 950000');
+    expect((await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(950_000);
+  });
+
+  it('allows reaching exactly 1,000,000 seats', async () => {
+    const event = await insertEvent({ seatsAvailable: 900_000 });
+
+    const res = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(...bearer(admin.token))
+      .send({ seats: 100_000 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.seatsAvailable).toBe(1_000_000);
+  });
+
+  it('refuses to add seats to an event that has already started', async () => {
+    const event = await insertEvent({ seatsAvailable: 10, dateTime: new Date(Date.now() - 60_000) });
+
+    const res = await request(app)
+      .post(`/api/events/${event.id}/add-seats`)
+      .set(...bearer(admin.token))
+      .send({ seats: 5 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Cannot add seats to an event that has already started');
+    expect((await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(10);
+  });
+
   it('returns 404 for an unknown event', async () => {
     const res = await request(app)
       .post('/api/events/00000000-0000-0000-0000-000000000000/add-seats')
