@@ -4,6 +4,9 @@ import { z } from 'zod';
 /** Upper bound per booking, to stop a single user buying out an event in one request. */
 export const MAX_TICKETS_PER_BOOKING = 10;
 
+/** Total confirmed tickets one person may hold for one event, across all their bookings (anti-scalping). */
+export const MAX_TICKETS_PER_USER_PER_EVENT = 10;
+
 export const bookTicketsSchema = z.object({
   tickets: z
     .number({ error: 'Tickets must be a number' })
