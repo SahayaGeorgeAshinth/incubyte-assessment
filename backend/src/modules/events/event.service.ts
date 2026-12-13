@@ -78,11 +78,22 @@ export class EventService {
   async update(id: string, input: UpdateEventInput): Promise<Event> {
     const event = await this.getById(id);
     if (event.cancelledAt) throw new ConflictError(EVENT_CANCELLED);
+    let updated: Event;
     try {
-      return await this.db.event.update({ where: { id }, data: input });
+      // cancelledAt in the where clause: an edit racing a cancellation can't revive the event.
+      updated = await this.db.event.update({ where: { id, cancelledAt: null }, data: input });
     } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+        await this.getById(id);
+        throw new ConflictError(EVENT_CANCELLED);
+      }
       throw this.translateUniqueCode(err, input.code);
     }
+    // Raising the seat count of a sold-out event frees seats, so the waitlist hears about it.
+    if (input.seatsAvailable !== undefined && updated.seatsAvailable > event.seatsAvailable) {
+      await this.waitlist?.seatsFreed(id);
+    }
+    return updated;
   }
 
   /**
