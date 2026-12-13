@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient, User } from '@prisma/client';
-import { ConflictError, UnauthorizedError } from '../../errors/HttpError';
-import { LoginInput, RegisterInput } from './auth.schemas';
+import { BadRequestError, ConflictError, UnauthorizedError } from '../../errors/HttpError';
+import { ChangePasswordInput, LoginInput, RegisterInput } from './auth.schemas';
 import { PasswordHasher } from './password';
 import { TokenService } from './token.service';
 
@@ -54,6 +54,25 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
     return this.issue(user);
+  }
+
+  /**
+   * Changes the password after re-checking the current one. Bumping tokenVersion
+   * signs out every other session; the caller gets a fresh token to stay signed in.
+   */
+  async changePassword(userId: string, input: ChangePasswordInput): Promise<AuthResult> {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!(await this.hasher.verify(input.currentPassword, user.passwordHash))) {
+      throw new BadRequestError('Current password is incorrect');
+    }
+    if (input.currentPassword === input.newPassword) {
+      throw new BadRequestError('New password must be different from the current one');
+    }
+    const updated = await this.db.user.update({
+      where: { id: userId },
+      data: { passwordHash: await this.hasher.hash(input.newPassword), tokenVersion: { increment: 1 } },
+    });
+    return this.issue(updated);
   }
 
   private getDummyHash(): Promise<string> {

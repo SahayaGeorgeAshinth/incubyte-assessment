@@ -61,7 +61,13 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   app.use('/api', rateLimiter(deps.rateLimits.api));
   const authLimiter = rateLimiter(deps.rateLimits.auth);
   app.use(
-    ['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'],
+    [
+      '/api/auth/login',
+      '/api/auth/register',
+      '/api/auth/forgot-password',
+      '/api/auth/reset-password',
+      '/api/auth/change-password',
+    ],
     authLimiter,
   );
   app.use(express.json({ limit: '100kb' }));
