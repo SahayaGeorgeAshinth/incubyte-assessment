@@ -25,6 +25,7 @@ describe('API documentation', () => {
     expect(ops.sort()).toEqual(
       [
         'GET /health',
+        'GET /version',
         'POST /auth/register',
         'POST /auth/login',
         'POST /auth/forgot-password',

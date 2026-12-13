@@ -267,6 +267,28 @@ export const openApiDocument = {
         },
       },
     },
+    '/version': {
+      get: {
+        tags: ['Health'],
+        summary: 'Commit the running server was built from (null outside Render)',
+        security: [],
+        responses: {
+          200: {
+            description: 'OK',
+            content: json({
+              type: 'object',
+              properties: {
+                commit: {
+                  type: 'string',
+                  nullable: true,
+                  example: '0ad3c6eb2e36f87b489d3d40c3165350761cab88',
+                },
+              },
+            }),
+          },
+        },
+      },
+    },
     '/auth/register': {
       post: {
         tags: ['Auth'],

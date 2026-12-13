@@ -107,3 +107,24 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v
+
+  deploy:
+    name: Deploy to Render
+    # Continuous deployment: only pushes to main, and only after every check above has passed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, docker]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.LIVE_URL || 'https://tickethive-sl09.onrender.com' }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy and wait until the live site runs this commit
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          LIVE_URL: ${{ vars.LIVE_URL || 'https://tickethive-sl09.onrender.com' }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: scripts/render-deploy.sh

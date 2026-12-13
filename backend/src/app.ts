@@ -96,6 +96,10 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+  // Lets the deploy job confirm the live site runs the commit it just shipped.
+  app.get('/api/version', (_req, res) => {
+    res.json({ commit: process.env.RENDER_GIT_COMMIT || null });
+  });
   const resets = new PasswordResetService(deps.db, deps.hasher, deps.resetNotifier, deps.appUrl);
   app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), resets, requireAuth));
   const waitlist = new WaitlistService(deps.db, deps.notifier);
