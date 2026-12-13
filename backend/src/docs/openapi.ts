@@ -87,8 +87,43 @@ export const openApiDocument = {
         properties: {
           id: { type: 'string', format: 'uuid' },
           ...eventInput,
+          cancelledAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            description: 'Set when the organiser cancelled the event; it can no longer be booked',
+          },
+          cancellationReason: { type: 'string', nullable: true, maxLength: 500 },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      PromoCode: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          code: { type: 'string', pattern: '^[A-Z0-9_-]{3,32}$' },
+          percentOff: { type: 'integer', minimum: 1, maximum: 100 },
+          eventId: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            description: 'Null: valid for every event',
+          },
+          eventName: { type: 'string', nullable: true },
+          maxUses: { type: 'integer', nullable: true, description: 'Null: unlimited' },
+          usedCount: { type: 'integer' },
+          expiresAt: { type: 'string', format: 'date-time', nullable: true },
+          active: { type: 'boolean' },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      WaitlistPlace: {
+        type: 'object',
+        properties: {
+          eventId: { type: 'string', format: 'uuid' },
+          position: { type: 'integer', minimum: 1, description: '1 is next in line' },
+          joinedAt: { type: 'string', format: 'date-time' },
         },
       },
       EventInput: { type: 'object', required: Object.keys(eventInput), properties: eventInput },
@@ -101,7 +136,9 @@ export const openApiDocument = {
           eventId: { type: 'string', format: 'uuid' },
           tickets: { type: 'integer' },
           unitPrice: { type: 'number', description: 'Ticket price at booking time' },
-          totalPrice: { type: 'number' },
+          totalPrice: { type: 'number', description: 'What was paid: tickets × unitPrice − discount' },
+          discount: { type: 'number', description: 'Amount the promo code took off; 0 without one' },
+          promoCode: { type: 'string', nullable: true },
           status: { type: 'string', enum: ['CONFIRMED', 'CANCELLED'] },
           bookedAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time', nullable: true },
@@ -185,6 +222,8 @@ export const openApiDocument = {
           revenue: { type: 'number' },
           confirmedBookings: { type: 'integer' },
           cancelledBookings: { type: 'integer' },
+          cancelled: { type: 'boolean', description: 'The organiser cancelled this event' },
+          waitlisted: { type: 'integer', description: 'People on the waitlist' },
         },
       },
       AdminStats: {
@@ -201,6 +240,7 @@ export const openApiDocument = {
               confirmedBookings: { type: 'integer' },
               cancelledBookings: { type: 'integer' },
               occupancyRate: { type: 'number', minimum: 0, maximum: 1 },
+              waitlisted: { type: 'integer' },
             },
           },
           events: { type: 'array', items: ref('EventStats') },
@@ -413,7 +453,7 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
-          409: error('Event code already exists'),
+          409: error('Event code already exists, or the event was cancelled'),
         },
       },
       delete: {
@@ -447,7 +487,127 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
-          409: error('The event has already started, or the total would pass 1,000,000 seats'),
+          409: error(
+            'The event has already started or was cancelled, or the total would pass 1,000,000 seats',
+          ),
+        },
+      },
+    },
+    '/events/{id}/cancel': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Events'],
+        summary:
+          'Cancel an upcoming event (admin): cancels its bookings, releases seats and tells guests and waitlist',
+        requestBody: {
+          required: false,
+          content: json({
+            type: 'object',
+            properties: { reason: { type: 'string', maxLength: 500, description: 'Shown to guests' } },
+          }),
+        },
+        responses: {
+          200: {
+            description: 'Cancelled',
+            content: json({
+              type: 'object',
+              properties: {
+                event: ref('Event'),
+                cancelledBookings: { type: 'integer' },
+                releasedTickets: { type: 'integer' },
+              },
+            }),
+          },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
+          409: error('Already cancelled, or the event has already started'),
+        },
+      },
+    },
+    '/events/{id}/waitlist': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Bookings'],
+        summary: 'Join the waitlist of a sold-out event; you are told when seats free up',
+        responses: {
+          200: {
+            description: 'Already on the waitlist; your current place',
+            content: json(ref('WaitlistPlace')),
+          },
+          201: { description: 'Joined', content: json(ref('WaitlistPlace')) },
+          401: R[401],
+          404: R[404],
+          409: error(
+            'Seats are available, the event started or was cancelled, or you already hold the ticket limit',
+          ),
+        },
+      },
+      delete: {
+        tags: ['Bookings'],
+        summary: 'Leave the waitlist',
+        responses: {
+          204: { description: 'Left' },
+          401: R[401],
+          404: error('Not on the waitlist for this event'),
+        },
+      },
+    },
+    '/waitlist/me': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'Your waitlist places, with each event',
+        responses: {
+          200: {
+            description: 'OK',
+            content: json({
+              type: 'array',
+              items: {
+                allOf: [ref('WaitlistPlace'), { type: 'object', properties: { event: ref('Event') } }],
+              },
+            }),
+          },
+          401: R[401],
+        },
+      },
+    },
+    '/events/{id}/promo-check': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Bookings'],
+        summary: 'Preview what a promo code takes off a booking, without using it',
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['code', 'tickets'],
+            properties: {
+              code: { type: 'string' },
+              tickets: { type: 'integer', minimum: 1, maximum: MAX_TICKETS_PER_BOOKING },
+            },
+          }),
+        },
+        responses: {
+          200: {
+            description: 'The discount',
+            content: json({
+              type: 'object',
+              properties: {
+                code: { type: 'string' },
+                percentOff: { type: 'integer' },
+                subtotal: { type: 'number' },
+                discount: { type: 'number' },
+                total: { type: 'number' },
+              },
+            }),
+          },
+          400: error(
+            'Validation failed, or the code is unknown, inactive, expired, used up or for another event',
+          ),
+          401: R[401],
+          404: R[404],
+          409: error('The event has started or was cancelled'),
         },
       },
     },
@@ -472,7 +632,10 @@ export const openApiDocument = {
           content: json({
             type: 'object',
             required: ['tickets'],
-            properties: { tickets: { type: 'integer', minimum: 1, maximum: MAX_TICKETS_PER_BOOKING } },
+            properties: {
+              tickets: { type: 'integer', minimum: 1, maximum: MAX_TICKETS_PER_BOOKING },
+              promoCode: { type: 'string', nullable: true, description: 'Optional promo code, any case' },
+            },
           }),
         },
         responses: {
@@ -481,11 +644,13 @@ export const openApiDocument = {
             content: json(ref('Booking')),
           },
           201: { description: 'Booked', content: json(ref('Booking')) },
-          400: R[400],
+          400: error(
+            'Validation failed, or the promo code is unknown, inactive, expired, used up or for another event',
+          ),
           401: R[401],
           404: R[404],
           409: error(
-            'Not enough seats, sold out, event started, or over 10 tickets per person for this event',
+            'Not enough seats, sold out, event started or cancelled, or over 10 tickets per person for this event',
           ),
           422: error('Idempotency-Key already used for a different booking request'),
         },
@@ -578,7 +743,9 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: error('Unknown event, or no booking for this event matches the code'),
-          409: error('Cancelled booking, ticket for another event, ambiguous reference, or check-in closed'),
+          409: error(
+            'Cancelled booking or event, ticket for another event, ambiguous reference, or check-in closed',
+          ),
         },
       },
     },
@@ -601,6 +768,56 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: error('Unknown event, or the booking is not for this event'),
+        },
+      },
+    },
+    '/admin/promo-codes': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List promo codes with their usage (admin)',
+        responses: {
+          200: { description: 'OK', content: json({ type: 'array', items: ref('PromoCode') }) },
+          401: R[401],
+          403: R[403],
+        },
+      },
+      post: {
+        tags: ['Admin'],
+        summary: 'Create a promo code (admin)',
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['code', 'percentOff'],
+            properties: {
+              code: { type: 'string', pattern: '^[A-Za-z0-9_-]{3,32}$', description: 'Stored in capitals' },
+              percentOff: { type: 'integer', minimum: 1, maximum: 100 },
+              eventId: { type: 'string', format: 'uuid', nullable: true },
+              maxUses: { type: 'integer', minimum: 1, nullable: true },
+              expiresAt: { type: 'string', format: 'date-time', nullable: true },
+            },
+          }),
+        },
+        responses: {
+          201: { description: 'Created', content: json(ref('PromoCode')) },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: error('Event not found'),
+          409: error('Code already exists'),
+        },
+      },
+    },
+    '/admin/promo-codes/{id}/deactivate': {
+      parameters: [idParam('Promo code')],
+      post: {
+        tags: ['Admin'],
+        summary: 'Switch a promo code off (admin); bookings already made keep their discount',
+        responses: {
+          200: { description: 'Switched off', content: json(ref('PromoCode')) },
+          401: R[401],
+          403: R[403],
+          404: R[404],
         },
       },
     },

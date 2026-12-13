@@ -36,6 +36,7 @@ function OccupancyMeter({ event }: { event: EventStats }) {
 }
 
 function statusBadge(event: EventStats) {
+  if (event.cancelled) return <Badge tone="rose">Cancelled</Badge>
   if (new Date(event.dateTime).getTime() <= Date.now()) return <Badge tone="slate">Past</Badge>
   if (event.seatsAvailable === 0) return <Badge tone="rose">Sold out</Badge>
   return null
@@ -79,7 +80,8 @@ export function StatsPage() {
             <Kpi label="Tickets sold" value={stats.totals.ticketsSold.toLocaleString()} sub={`${stats.totals.seatsAvailable.toLocaleString()} seats still available`} />
             <Kpi label="Occupancy" value={formatPercent(stats.totals.occupancyRate)} />
             <Kpi label="Upcoming events" value={`${stats.totals.upcomingEvents.toLocaleString()} of ${stats.totals.events.toLocaleString()}`} />
-            <Kpi label="Bookings" value={stats.totals.confirmedBookings.toLocaleString()} sub={`${stats.totals.cancelledBookings.toLocaleString()} cancelled`} />
+            <Kpi label="Bookings" value={stats.totals.confirmedBookings.toLocaleString()}
+              sub={`${stats.totals.cancelledBookings.toLocaleString()} cancelled${stats.totals.waitlisted ? ` · ${stats.totals.waitlisted.toLocaleString()} on waitlists` : ''}`} />
           </div>
 
           {stats.events.length === 0 ? (
@@ -107,6 +109,7 @@ export function StatsPage() {
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-slate-900">{e.name}</span>
                           {statusBadge(e)}
+                          {!!e.waitlisted && !e.cancelled && <Badge tone="indigo">{e.waitlisted.toLocaleString()} waiting</Badge>}
                         </div>
                         <span className="font-mono text-xs text-slate-500">{e.code}</span>
                       </td>

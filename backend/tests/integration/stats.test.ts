@@ -45,6 +45,7 @@ describe('GET /api/admin/stats', () => {
         revenue: 0,
         confirmedBookings: 0,
         cancelledBookings: 0,
+        waitlisted: 0,
         occupancyRate: 0,
       },
       events: [],
@@ -73,6 +74,7 @@ describe('GET /api/admin/stats', () => {
         code: 'ROCK',
         name: 'Rock Night',
         dateTime: event.dateTime.toISOString(),
+        cancelled: false,
         price: 25,
         seatsSold: 6,
         seatsAvailable: 4,
@@ -81,6 +83,7 @@ describe('GET /api/admin/stats', () => {
         revenue: 130, // 4 * 20 (price at booking time) + 2 * 25
         confirmedBookings: 2,
         cancelledBookings: 1,
+        waitlisted: 0,
       },
     ]);
   });
@@ -105,6 +108,7 @@ describe('GET /api/admin/stats', () => {
       revenue: 96.5,
       confirmedBookings: 2,
       cancelledBookings: 0,
+      waitlisted: 0,
       occupancyRate: 0.5333, // 8 / 15, rounded to 4 places
     });
   });

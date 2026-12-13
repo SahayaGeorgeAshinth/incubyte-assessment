@@ -13,9 +13,15 @@ export function eventBookingRouter(service: BookingService): Router {
   router.post(
     '/:id/book',
     asyncHandler(async (req, res) => {
-      const { tickets } = parseOrThrow(bookTicketsSchema, req.body);
+      const { tickets, promoCode } = parseOrThrow(bookTicketsSchema, req.body);
       const key = parseIdempotencyKey(req.get('Idempotency-Key'));
-      const { booking, replayed } = await service.book(currentUser(req).id, req.params.id, tickets, key);
+      const { booking, replayed } = await service.book(
+        currentUser(req).id,
+        req.params.id,
+        tickets,
+        key,
+        promoCode,
+      );
       if (replayed) res.set('Idempotent-Replayed', 'true');
       res.status(replayed ? 200 : 201).json(toBookingDto(booking));
     }),

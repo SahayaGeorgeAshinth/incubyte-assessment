@@ -7,6 +7,8 @@ import {
 } from '../../errors/HttpError';
 import { BookingWithEvent } from './booking.dto';
 import { MAX_TICKETS_PER_USER_PER_EVENT } from './booking.schemas';
+import { WaitlistService } from '../waitlist/waitlist.service';
+import { discountFor, PromoCodeService } from '../promo/promo.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -27,7 +29,11 @@ const isUniqueViolation = (err: unknown) =>
  * can never be cancelled (and its seats returned) twice.
  */
 export class BookingService {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly waitlist?: WaitlistService,
+    private readonly promos: PromoCodeService = new PromoCodeService(db),
+  ) {}
 
   /**
    * Books tickets. With an idempotency key, a repeat of the same request returns the
@@ -39,21 +45,22 @@ export class BookingService {
     eventId: string,
     tickets: number,
     idempotencyKey?: string,
+    promoCode?: string,
   ): Promise<BookingResult> {
     if (idempotencyKey) {
       const earlier = await this.findByIdempotencyKey(userId, idempotencyKey);
-      if (earlier) return this.replay(earlier, eventId, tickets);
+      if (earlier) return this.replay(earlier, eventId, tickets, promoCode);
     }
     try {
       return {
-        booking: await this.reserveAndCreate(userId, eventId, tickets, idempotencyKey),
+        booking: await this.reserveAndCreate(userId, eventId, tickets, idempotencyKey, promoCode),
         replayed: false,
       };
     } catch (err) {
       if (!idempotencyKey || !isUniqueViolation(err)) throw err;
       const winner = await this.findByIdempotencyKey(userId, idempotencyKey);
       if (!winner) throw err;
-      return this.replay(winner, eventId, tickets);
+      return this.replay(winner, eventId, tickets, promoCode);
     }
   }
 
@@ -62,11 +69,12 @@ export class BookingService {
     eventId: string,
     tickets: number,
     idempotencyKey?: string,
+    promoCode?: string,
   ): Promise<BookingWithEvent> {
     return this.db.$transaction(async (tx) => {
       const now = new Date();
       const reserved = await tx.event.updateMany({
-        where: { id: eventId, dateTime: { gt: now }, seatsAvailable: { gte: tickets } },
+        where: { id: eventId, cancelledAt: null, dateTime: { gt: now }, seatsAvailable: { gte: tickets } },
         data: { seatsAvailable: { decrement: tickets } },
       });
       if (reserved.count === 0) {
@@ -77,13 +85,19 @@ export class BookingService {
       // here: the tickets counted below are final, and the price read is the one we charge.
       await this.assertWithinPersonalLimit(tx, userId, eventId, tickets);
       const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
+      // Throwing here (a bad or used-up code) rolls back the seats reserved above.
+      const promo = promoCode ? await this.promos.claim(tx, promoCode, eventId, now) : null;
+      const discount = promo ? discountFor(event.price, tickets, promo.percentOff) : new Prisma.Decimal(0);
+      await tx.waitlistEntry.deleteMany({ where: { userId, eventId } });
       return tx.booking.create({
         data: {
           userId,
           eventId,
           tickets,
           unitPrice: event.price,
-          totalPrice: event.price.mul(tickets),
+          totalPrice: event.price.mul(tickets).sub(discount),
+          discount,
+          promoCode: promo?.code ?? null,
           idempotencyKey,
         },
         include: { event: true },
@@ -107,7 +121,13 @@ export class BookingService {
     return booking;
   }
 
-  cancel(userId: string, bookingId: string): Promise<BookingWithEvent> {
+  async cancel(userId: string, bookingId: string): Promise<BookingWithEvent> {
+    const cancelled = await this.cancelAndReturnSeats(userId, bookingId);
+    await this.waitlist?.seatsFreed(cancelled.eventId);
+    return cancelled;
+  }
+
+  private cancelAndReturnSeats(userId: string, bookingId: string): Promise<BookingWithEvent> {
     return this.db.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: { event: true } });
       if (!booking) throw new NotFoundError('Booking not found');
@@ -164,8 +184,14 @@ export class BookingService {
   }
 
   /** A key may only ever stand for one request; reusing it for another is a client bug. */
-  private replay(earlier: BookingWithEvent, eventId: string, tickets: number): BookingResult {
-    if (earlier.eventId !== eventId || earlier.tickets !== tickets) {
+  private replay(
+    earlier: BookingWithEvent,
+    eventId: string,
+    tickets: number,
+    promoCode?: string,
+  ): BookingResult {
+    const samePromo = (earlier.promoCode ?? undefined) === (promoCode?.trim().toUpperCase() || undefined);
+    if (earlier.eventId !== eventId || earlier.tickets !== tickets || !samePromo) {
       throw new UnprocessableEntityError(
         'This Idempotency-Key was already used for a different booking request',
       );
@@ -177,6 +203,7 @@ export class BookingService {
   private async explainBookingFailure(tx: Tx, eventId: string, tickets: number, now: Date): Promise<Error> {
     const event = await tx.event.findUnique({ where: { id: eventId } });
     if (!event) return new NotFoundError('Event not found');
+    if (event.cancelledAt) return new ConflictError('Event has been cancelled');
     if (event.dateTime <= now) return new ConflictError('Event has already started');
     if (event.seatsAvailable === 0) return new ConflictError('Event is sold out');
     return new ConflictError(
