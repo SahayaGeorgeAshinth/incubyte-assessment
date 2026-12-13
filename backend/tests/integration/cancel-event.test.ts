@@ -92,6 +92,15 @@ describe('POST /api/events/:id/cancel', () => {
     expect(res.body).toMatchObject({ event: { cancellationReason: null }, cancelledBookings: 0 });
   });
 
+  it('keeps the reason on one line, so it reads cleanly in notices and logs', async () => {
+    const event = await insertEvent({ dateTime: new Date(Date.now() + 48 * HOUR) });
+
+    const res = await cancelEvent(admin, event.id, { reason: 'Venue\nflooded\r\n\tsorry' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.event.cancellationReason).toBe('Venue flooded sorry');
+  });
+
   it('rejects a reason over 500 characters', async () => {
     const event = await insertEvent();
     const res = await cancelEvent(admin, event.id, { reason: 'x'.repeat(501) });
