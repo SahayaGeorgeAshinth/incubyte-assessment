@@ -55,6 +55,13 @@ export const env = {
       process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || this.corsOrigins[0] || 'http://localhost:5173'
     );
   },
+  /** Emails whose password cannot be changed, e.g. a demo login published in the README. */
+  get protectedAccounts(): string[] {
+    return (process.env.PROTECTED_ACCOUNTS ?? '')
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+  },
   get corsOrigins(): string[] {
     return (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
       .split(',')

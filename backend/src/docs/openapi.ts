@@ -289,6 +289,7 @@ export const openApiDocument = {
           200: { description: 'Changed', content: json(ref('AuthResponse')) },
           400: error('Validation failed, wrong current password, or unchanged password'),
           401: R[401],
+          403: error('A protected demo account (PROTECTED_ACCOUNTS) cannot change its password'),
           429: R[429],
         },
       },
