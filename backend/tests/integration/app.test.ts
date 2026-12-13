@@ -11,6 +11,13 @@ describe('app basics', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
+  it('tags every API response with a request ID the browser can read', async () => {
+    const res = await request(app).get('/api/health').set('Origin', 'http://localhost:5173');
+
+    expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(res.headers['access-control-expose-headers']).toMatch(/X-Request-Id/i);
+  });
+
   it('returns a JSON 404 for unknown routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
 
