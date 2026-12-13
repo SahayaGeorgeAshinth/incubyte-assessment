@@ -1,6 +1,7 @@
 import { Event, Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../errors/HttpError';
 import { Notice, Notifier, sendAll } from '../notifications/notifier';
+import { WaitlistService } from '../waitlist/waitlist.service';
 import { CreateEventInput, MAX_SEATS, SearchEventsQuery, UpdateEventInput } from './event.schemas';
 
 /** Escapes LIKE wildcards so user input like "%" or "_" matches literally. */
@@ -26,6 +27,7 @@ export class EventService {
   constructor(
     private readonly db: PrismaClient,
     private readonly notifier?: Notifier,
+    private readonly waitlist?: WaitlistService,
   ) {}
 
   async create(input: CreateEventInput): Promise<Event> {
@@ -110,7 +112,10 @@ export class EventService {
       data: { seatsAvailable: { increment: seats } },
     });
     const event = await this.getById(id);
-    if (count === 1) return event;
+    if (count === 1) {
+      await this.waitlist?.seatsFreed(id);
+      return event;
+    }
     if (event.cancelledAt) throw new ConflictError(EVENT_CANCELLED);
     if (event.dateTime.getTime() <= Date.now()) {
       throw new ConflictError('Cannot add seats to an event that has already started');
@@ -148,19 +153,24 @@ export class EventService {
         where: { id },
         data: { seatsAvailable: { increment: releasedTickets } },
       });
-      const guests = await tx.user.findMany({
-        where: { id: { in: [...new Set(cancelled.map((b) => b.userId))] } },
-        select: { name: true, email: true },
-      });
-      return { event, cancelledBookings: cancelled.length, releasedTickets, guests };
+      const bookerIds = new Set(cancelled.map((b) => b.userId));
+      const waiting = await tx.$queryRaw<{ userId: string }[]>`
+        DELETE FROM "WaitlistEntry" WHERE "eventId" = ${id} RETURNING "userId"`;
+      const waiterIds = waiting.map((w) => w.userId).filter((userId) => !bookerIds.has(userId));
+      const person = { id: true, name: true, email: true } as const;
+      const [guests, waiters] = await Promise.all([
+        tx.user.findMany({ where: { id: { in: [...bookerIds] } }, select: person }),
+        tx.user.findMany({ where: { id: { in: waiterIds } }, select: person }),
+      ]);
+      return { event, cancelledBookings: cancelled.length, releasedTickets, guests, waiters };
     });
 
-    const { guests, ...result } = outcome;
+    const { guests, waiters, ...result } = outcome;
     if (this.notifier) {
-      await sendAll(
-        this.notifier,
-        guests.map((guest) => cancellationNotice(guest, result.event)),
-      );
+      await sendAll(this.notifier, [
+        ...guests.map((g) => cancellationNotice(g, result.event, 'booking')),
+        ...waiters.map((w) => cancellationNotice(w, result.event, 'waitlist')),
+      ]);
     }
     return result;
   }
@@ -170,13 +180,19 @@ export class EventService {
   }
 }
 
-function cancellationNotice(to: { name: string; email: string }, event: Event): Notice {
+function cancellationNotice(
+  person: { name: string; email: string },
+  event: Event,
+  had: 'booking' | 'waitlist',
+): Notice {
   const reason = event.cancellationReason ? ` Reason: ${event.cancellationReason}.` : '';
+  const outcome =
+    had === 'booking'
+      ? 'Your booking has been cancelled and its tickets released.'
+      : 'Your place on its waitlist has been removed.';
   return {
-    to,
+    to: { name: person.name, email: person.email },
     subject: `${event.name} has been cancelled`,
-    body:
-      `The organiser cancelled ${event.name} (${event.code}) on ${event.dateTime.toISOString()}.` +
-      `${reason} Your booking has been cancelled and its tickets released.`,
+    body: `The organiser cancelled ${event.name} (${event.code}) on ${event.dateTime.toISOString()}.${reason} ${outcome}`,
   };
 }
