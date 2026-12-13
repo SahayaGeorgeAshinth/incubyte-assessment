@@ -37,3 +37,6 @@ services:
       # Prompted once when the Blueprint is applied; choose your own admin password.
       - key: ADMIN_PASSWORD
         sync: false
+      # The README publishes this login for reviewers, so nobody may change its password.
+      - key: PROTECTED_ACCOUNTS
+        value: admin@example.com

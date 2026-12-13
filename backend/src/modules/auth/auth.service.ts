@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient, User } from '@prisma/client';
-import { BadRequestError, ConflictError, UnauthorizedError } from '../../errors/HttpError';
+import { env } from '../../config/env';
+import { BadRequestError, ConflictError, ForbiddenError, UnauthorizedError } from '../../errors/HttpError';
 import { ChangePasswordInput, LoginInput, RegisterInput } from './auth.schemas';
 import { PasswordHasher } from './password';
 import { TokenService } from './token.service';
@@ -62,6 +63,9 @@ export class AuthService {
    */
   async changePassword(userId: string, input: ChangePasswordInput): Promise<AuthResult> {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (env.protectedAccounts.includes(user.email.toLowerCase())) {
+      throw new ForbiddenError("This demo account's password can't be changed");
+    }
     if (!(await this.hasher.verify(input.currentPassword, user.passwordHash))) {
       throw new BadRequestError('Current password is incorrect');
     }
