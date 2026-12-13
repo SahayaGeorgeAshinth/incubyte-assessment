@@ -1,93 +1,19 @@
 # Backend test report
 
-Generated 2026-12-13T12:47Z with `npm run test:coverage` against PostgreSQL 16.
+Generated 2026-12-13T13:16Z with `npm run test:coverage` against PostgreSQL 16.
 
 ```
-Statements   : 98.12% ( 996/1015 )
-Branches     : 90.11% ( 310/344 )
+Statements   : 98.13% ( 999/1018 )
+Branches     : 90.48% ( 314/347 )
 Functions    : 99.19% ( 245/247 )
-Lines        : 98.56% ( 892/905 )
+Lines        : 98.56% ( 894/907 )
 Test Suites: 28 passed, 28 total
-Tests:       345 passed, 345 total
+Tests:       348 passed, 348 total
 ```
 
 ## Test cases
 
 ```
-PASS tests/integration/events.test.ts
-  access control
-    ✓ requires a token to list events
-    ✓ forbids regular users from creating events
-    ✓ forbids regular users from updating, deleting or adding seats
-  role changes
-    ✓ takes effect immediately: a demoted admin loses access even with an old token
-  POST /api/events
-    ✓ creates an event and returns it with numeric price and normalised code and category
-    ✓ rejects a duplicate event code with a clear 409
-    ✓ treats event codes as case-insensitive when checking uniqueness
-    ✓ rejects missing code with 400
-    ✓ rejects code with spaces inside with 400
-    ✓ rejects code too short with 400
-    ✓ rejects code too long with 400
-    ✓ rejects missing name with 400
-    ✓ rejects blank venue with 400
-    ✓ rejects unknown category with 400
-    ✓ rejects invalid date with 400
-    ✓ rejects date in the past with 400
-    ✓ rejects negative price with 400
-    ✓ rejects price with more than 2 decimals with 400
-    ✓ rejects price as a string with 400
-    ✓ rejects fractional seats with 400
-    ✓ rejects negative seats with 400
-    ✓ allows a free event (price 0) and an event with 0 seats
-  GET /api/events
-    ✓ lists only upcoming events, soonest first
-    ✓ returns an empty list when there are no upcoming events
-  GET /api/events/:id
-    ✓ returns a single event
-    ✓ returns 404 for unknown id 00000000-0000-0000-0000-000000000000
-    ✓ returns 404 for unknown id not-a-uuid
-  PUT /api/events/:id
-    ✓ updates only the provided fields
-    ✓ allows keeping the event's own code
-    ✓ rejects changing the code to one another event uses
-    ✓ rejects an empty update
-    ✓ rejects moving an event into the past
-    ✓ returns 404 for an unknown event
-  DELETE /api/events/:id
-    ✓ deletes the event
-    ✓ returns 404 for an unknown event
-  POST /api/events/:id/add-seats
-    ✓ increases seats available by the given amount
-    ✓ rejects zero seats with 400 and leaves seats unchanged
-    ✓ rejects negative seats with 400 and leaves seats unchanged
-    ✓ rejects fractional seats with 400 and leaves seats unchanged
-    ✓ rejects a string seats with 400 and leaves seats unchanged
-    ✓ rejects too large seats with 400 and leaves seats unchanged
-    ✓ rejects missing seats with 400 and leaves seats unchanged
-    ✓ refuses to push an event past 1,000,000 seats with 409 and leaves seats unchanged
-    ✓ allows reaching exactly 1,000,000 seats
-    ✓ refuses to add seats to an event that has already started
-    ✓ returns 404 for an unknown event
-  GET /api/events/search
-    ✓ matches name case-insensitively and partially, upcoming only
-    ✓ filters by venue
-    ✓ filters by category case-insensitively
-    ✓ filters by an inclusive date range
-    ✓ treats a date-only "to" as the end of that day
-    ✓ filters by an inclusive price range
-    ✓ combines filters
-    ✓ includes past events when includePast=true
-    ✓ returns all upcoming events when no filters are given
-    ✓ returns an empty list when nothing matches
-    ✓ ignores empty filter values, as sent by an untouched search form
-    ✓ treats SQL wildcard characters in text filters literally
-    ✓ rejects from after to with 400
-    ✓ rejects minPrice above maxPrice with 400
-    ✓ rejects an invalid date with 400
-    ✓ rejects a non-numeric price with 400
-    ✓ rejects a negative price with 400
-    ✓ rejects an unknown category with 400
 PASS tests/integration/check-in.test.ts
   POST /api/admin/events/:id/check-in
     ✓ checks in a ticket from its QR code and reports the door count
@@ -129,6 +55,83 @@ PASS tests/integration/check-in.test.ts
     ✓ lets a cancel and a scan that arrive together never both succeed
     ✓ shows the check-in time on the guest’s own booking
     ✓ marks who has arrived on the attendee list and in its CSV
+PASS tests/integration/events.test.ts
+  access control
+    ✓ requires a token to list events
+    ✓ forbids regular users from creating events
+    ✓ forbids regular users from updating, deleting or adding seats
+  role changes
+    ✓ takes effect immediately: a demoted admin loses access even with an old token
+  POST /api/events
+    ✓ creates an event and returns it with numeric price and normalised code and category
+    ✓ rejects a duplicate event code with a clear 409
+    ✓ treats event codes as case-insensitive when checking uniqueness
+    ✓ rejects missing code with 400
+    ✓ rejects code with spaces inside with 400
+    ✓ rejects code too short with 400
+    ✓ rejects code too long with 400
+    ✓ rejects missing name with 400
+    ✓ rejects blank venue with 400
+    ✓ rejects unknown category with 400
+    ✓ rejects invalid date with 400
+    ✓ rejects date in the past with 400
+    ✓ rejects negative price with 400
+    ✓ rejects price with more than 2 decimals with 400
+    ✓ rejects price as a string with 400
+    ✓ rejects fractional seats with 400
+    ✓ rejects negative seats with 400
+    ✓ allows a free event (price 0) and an event with 0 seats
+  GET /api/events
+    ✓ lists only upcoming events, soonest first
+    ✓ returns an empty list when there are no upcoming events
+  GET /api/events/:id
+    ✓ returns a single event
+    ✓ returns 404 for unknown id 00000000-0000-0000-0000-000000000000
+    ✓ returns 404 for unknown id not-a-uuid
+  PUT /api/events/:id
+    ✓ updates only the provided fields
+    ✓ allows keeping the event's own code
+    ✓ rejects changing the code to one another event uses
+    ✓ rejects an empty update
+    ✓ rejects moving an event into the past
+    ✓ refuses to change its seats once the event has started, and changes nothing
+    ✓ refuses to change its price once the event has started, and changes nothing
+    ✓ refuses to change its date, moving it back into the future once the event has started, and changes nothing
+    ✓ returns 404 for an unknown event
+  DELETE /api/events/:id
+    ✓ deletes the event
+    ✓ returns 404 for an unknown event
+  POST /api/events/:id/add-seats
+    ✓ increases seats available by the given amount
+    ✓ rejects zero seats with 400 and leaves seats unchanged
+    ✓ rejects negative seats with 400 and leaves seats unchanged
+    ✓ rejects fractional seats with 400 and leaves seats unchanged
+    ✓ rejects a string seats with 400 and leaves seats unchanged
+    ✓ rejects too large seats with 400 and leaves seats unchanged
+    ✓ rejects missing seats with 400 and leaves seats unchanged
+    ✓ refuses to push an event past 1,000,000 seats with 409 and leaves seats unchanged
+    ✓ allows reaching exactly 1,000,000 seats
+    ✓ refuses to add seats to an event that has already started
+    ✓ returns 404 for an unknown event
+  GET /api/events/search
+    ✓ matches name case-insensitively and partially, upcoming only
+    ✓ filters by venue
+    ✓ filters by category case-insensitively
+    ✓ filters by an inclusive date range
+    ✓ treats a date-only "to" as the end of that day
+    ✓ filters by an inclusive price range
+    ✓ combines filters
+    ✓ includes past events when includePast=true
+    ✓ returns all upcoming events when no filters are given
+    ✓ returns an empty list when nothing matches
+    ✓ ignores empty filter values, as sent by an untouched search form
+    ✓ treats SQL wildcard characters in text filters literally
+    ✓ rejects from after to with 400
+    ✓ rejects minPrice above maxPrice with 400
+    ✓ rejects an invalid date with 400
+    ✓ rejects a non-numeric price with 400
+    ✓ rejects a negative price with 400
+    ✓ rejects an unknown category with 400
 PASS tests/integration/bookings.test.ts
   POST /api/events/:id/book
     ✓ creates a confirmed booking, priced at the current ticket price, and decrements seats
@@ -195,7 +198,7 @@ PASS tests/integration/promo-codes.test.ts
     ✓ validates {"code":"TOOMUCH","percentOff":101}
     ✓ validates {"code":"HALF","percentOff":12.5}
     ✓ validates {"code":"NONE","percentOff":10,"maxUses":0}
-    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T12:46:58.849Z"}
+    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T13:16:00.843Z"}
     ✓ refuses a code for an unknown event
     ✓ switches a code off, after which it no longer works
     ✓ is for admins only
@@ -209,13 +212,6 @@ PASS tests/integration/promo-codes.test.ts
     ✓ gives the last use of a code to exactly one of two people booking at once
     ✓ replays a retried booking with the same code, and refuses the key for a different code
     ✓ counts discounted totals as revenue on the sales dashboard
-PASS tests/integration/concurrency.test.ts
-  seat inventory under concurrent load
-    ✓ never oversells when many users request different ticket counts at once
-    ✓ sells out exactly when demand exceeds supply by single tickets
-    ✓ keeps the invariant when bookings and cancellations interleave
-    ✓ keeps the invariant when an admin adds seats during a booking rush
-    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/cancel-event.test.ts
   POST /api/events/:id/cancel
     ✓ cancels the event and every confirmed booking, and returns the seats
@@ -267,19 +263,13 @@ PASS tests/integration/auth.test.ts
     ✓ rejects an expired token
     ✓ rejects an unsigned (alg "none") token
     ✓ rejects a valid token whose user no longer exists
-PASS tests/integration/idempotency.test.ts
-  Idempotent booking (Idempotency-Key header)
-    ✓ replays the original booking when the same key is sent again, without taking more seats
-    ✓ treats different keys as different bookings
-    ✓ scopes keys to the user, so two people can use the same key independently
-    ✓ rejects reusing a key for a different request with 422 and changes nothing
-    ✓ books exactly once when many identical requests race
-    ✓ does not remember a key when the booking failed, so the same key can succeed later
-    ✓ replays the booking in its current state, even after it was cancelled
-    ✓ rejects a key that is empty with 400
-    ✓ rejects a key that is too long with 400
-    ✓ rejects a key that is full of unsafe characters with 400
-    ✓ still books normally without a key
+PASS tests/integration/concurrency.test.ts
+  seat inventory under concurrent load
+    ✓ never oversells when many users request different ticket counts at once
+    ✓ sells out exactly when demand exceeds supply by single tickets
+    ✓ keeps the invariant when bookings and cancellations interleave
+    ✓ keeps the invariant when an admin adds seats during a booking rush
+    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/password-reset.test.ts
   POST /api/auth/forgot-password
     ✓ says plainly that no email will arrive when email is not switched on
@@ -300,31 +290,19 @@ PASS tests/integration/password-reset.test.ts
   reset link delivery
     ✓ still answers 202 when delivery fails, and logs the failure without the link
     ✓ the default notifier writes the link to the server log
-PASS tests/integration/ticket-limit.test.ts
-  Per-person ticket limit for one event
-    ✓ is 10 tickets
-    ✓ allows several bookings up to the limit in total
-    ✓ rejects a booking that would take the person past the limit, and keeps the seats
-    ✓ does not count cancelled bookings
-    ✓ counts each event and each person separately
-    ✓ holds under parallel requests from the same person
-PASS tests/integration/stats.test.ts
-  GET /api/admin/stats
-    ✓ requires authentication
-    ✓ is forbidden for regular users
-    ✓ returns zeroed totals and no events when nothing exists
-    ✓ reports seats sold, revenue and occupancy per event from confirmed bookings only
-    ✓ aggregates totals across all events and counts only future ones as upcoming
-    ✓ reports zero occupancy for an event with no capacity instead of dividing by zero
-    ✓ orders events by date, soonest first
-PASS tests/integration/attendees.test.ts
-  GET /api/admin/events/:id/attendees
-    ✓ lists confirmed bookings in booking order with the ticket total
-    ✓ returns an empty list for an event nobody has booked
-    ✓ exports a CSV that is safe to open in a spreadsheet
-    ✓ rejects an unknown format with 400
-    ✓ returns 404 for an unknown event
-    ✓ is for admins only
+PASS tests/integration/idempotency.test.ts
+  Idempotent booking (Idempotency-Key header)
+    ✓ replays the original booking when the same key is sent again, without taking more seats
+    ✓ treats different keys as different bookings
+    ✓ scopes keys to the user, so two people can use the same key independently
+    ✓ rejects reusing a key for a different request with 422 and changes nothing
+    ✓ books exactly once when many identical requests race
+    ✓ does not remember a key when the booking failed, so the same key can succeed later
+    ✓ replays the booking in its current state, even after it was cancelled
+    ✓ rejects a key that is empty with 400
+    ✓ rejects a key that is too long with 400
+    ✓ rejects a key that is full of unsafe characters with 400
+    ✓ still books normally without a key
 PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password
     ✓ changes the password and returns a fresh token for the current session
@@ -336,16 +314,36 @@ PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password for protected demo accounts
     ✓ refuses with 403 for an account listed in PROTECTED_ACCOUNTS and keeps the old password
     ✓ still lets accounts that are not listed change their password
+PASS tests/integration/attendees.test.ts
+  GET /api/admin/events/:id/attendees
+    ✓ lists confirmed bookings in booking order with the ticket total
+    ✓ returns an empty list for an event nobody has booked
+    ✓ exports a CSV that is safe to open in a spreadsheet
+    ✓ rejects an unknown format with 400
+    ✓ returns 404 for an unknown event
+    ✓ is for admins only
+PASS tests/integration/stats.test.ts
+  GET /api/admin/stats
+    ✓ requires authentication
+    ✓ is forbidden for regular users
+    ✓ returns zeroed totals and no events when nothing exists
+    ✓ reports seats sold, revenue and occupancy per event from confirmed bookings only
+    ✓ aggregates totals across all events and counts only future ones as upcoming
+    ✓ reports zero occupancy for an event with no capacity instead of dividing by zero
+    ✓ orders events by date, soonest first
+PASS tests/integration/ticket-limit.test.ts
+  Per-person ticket limit for one event
+    ✓ is 10 tickets
+    ✓ allows several bookings up to the limit in total
+    ✓ rejects a booking that would take the person past the limit, and keeps the seats
+    ✓ does not count cancelled bookings
+    ✓ counts each event and each person separately
+    ✓ holds under parallel requests from the same person
 PASS tests/integration/calendar.test.ts
   GET /api/bookings/:id/calendar.ics
     ✓ downloads the booking as an iCalendar file named after the event code
     ✓ hides other people's bookings with 403
     ✓ returns 404 for an unknown booking and 401 without a token
-PASS tests/integration/docs.test.ts
-  API documentation
-    ✓ serves a valid OpenAPI 3 document at /api/openapi.json
-    ✓ documents every public endpoint of the API
-    ✓ serves interactive Swagger UI at /api/docs without needing a token
 PASS tests/integration/security.test.ts
   security headers
     ✓ sets hardened HTTP headers on every response
@@ -357,6 +355,11 @@ PASS tests/integration/security.test.ts
     ✓ keeps the auth limit separate from the rest of the API
     ✓ applies a general limit to all API routes
     ✓ does not share counters between separately created apps
+PASS tests/integration/docs.test.ts
+  API documentation
+    ✓ serves a valid OpenAPI 3 document at /api/openapi.json
+    ✓ documents every public endpoint of the API
+    ✓ serves interactive Swagger UI at /api/docs without needing a token
 PASS tests/integration/app.test.ts
   app basics
     ✓ GET /api/health reports the service is up
@@ -396,9 +399,6 @@ PASS tests/unit/requestId.test.ts
     ✓ replaces an unsafe incoming ID (markup) with a fresh one
     ✓ replaces an unsafe incoming ID (spaces) with a fresh one
     ✓ replaces an unsafe incoming ID (empty) with a fresh one
-PASS tests/unit/auth.service.test.ts
-  AuthService.login
-    ✓ still runs a password comparison for unknown emails, so response time does not reveal which emails exist
 PASS tests/unit/calendar.test.ts
   escapeIcsText
     ✓ escapes backslashes, semicolons, commas and newlines as RFC 5545 requires
@@ -418,6 +418,14 @@ PASS tests/unit/env.test.ts
     ✓ parses a comma-separated list of CORS origins
     ✓ defaults the port to 4000
     ✓ parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default
+PASS tests/unit/requireRole.test.ts
+  requireRole
+    ✓ lets an admin through
+    ✓ forbids a regular user
+    ✓ rejects an unauthenticated request
+PASS tests/unit/auth.service.test.ts
+  AuthService.login
+    ✓ still runs a password comparison for unknown emails, so response time does not reveal which emails exist
 PASS tests/unit/shutdown.test.ts
   graceful shutdown
     ✓ stops taking requests, lets open ones finish, then closes the database and exits cleanly
@@ -425,11 +433,6 @@ PASS tests/unit/shutdown.test.ts
     ✓ gives up and exits with an error if open requests do not finish in time
     ✓ still closes the database and exits with an error if the server fails to close
     ✓ exits with an error if the database fails to disconnect
-PASS tests/unit/requireRole.test.ts
-  requireRole
-    ✓ lets an admin through
-    ✓ forbids a regular user
-    ✓ rejects an unauthenticated request
 PASS tests/unit/csv.test.ts
   toCsv
     ✓ writes a header row and one CRLF-terminated row per record
@@ -448,8 +451,8 @@ PASS tests/unit/noticeDate.test.ts
     ✓ does not depend on the server time zone
  src                        |     100 |      100 |     100 |     100 |                   
   app.ts                    |     100 |      100 |     100 |     100 |                   
- src/config                 |     100 |    69.23 |     100 |     100 |                   
-  env.ts                    |     100 |    69.23 |     100 |     100 | 30-46,55,66       
+ src/config                 |     100 |    80.76 |     100 |     100 |                   
+  env.ts                    |     100 |    80.76 |     100 |     100 | 30-35,39,55,66    
  src/docs                   |     100 |      100 |     100 |     100 |                   
   openapi.ts                |     100 |      100 |     100 |     100 |                   
  src/errors                 |     100 |       50 |     100 |     100 |                   
@@ -482,11 +485,11 @@ PASS tests/unit/noticeDate.test.ts
   booking.schemas.ts        |     100 |    83.33 |     100 |     100 | 20                
   booking.service.ts        |   98.76 |    93.02 |     100 |     100 | 35,62,149         
   calendar.ts               |     100 |      100 |     100 |     100 |                   
- src/modules/events         |   98.78 |    94.54 |     100 |   98.61 |                   
+ src/modules/events         |    98.8 |    91.37 |     100 |   98.63 |                   
   event.dto.ts              |     100 |      100 |     100 |     100 |                   
   event.routes.ts           |     100 |      100 |     100 |     100 |                   
   event.schemas.ts          |     100 |    92.85 |     100 |     100 | 78                
-  event.service.ts          |   97.93 |    94.87 |     100 |   97.53 | 88-89             
+  event.service.ts          |      98 |    90.47 |     100 |   97.59 | 98-99             
  src/modules/notifications  |    90.9 |      100 |   83.33 |    87.5 |                   
   noticeDate.ts             |     100 |      100 |     100 |     100 |                   
   notifier.ts               |   85.71 |      100 |      80 |   83.33 | 18                

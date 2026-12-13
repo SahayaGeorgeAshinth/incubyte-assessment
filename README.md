@@ -285,15 +285,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 345 tests, real Postgres
-cd frontend && npm test                                 # 211 tests
+cd backend && createdb booking_test && npm test        # 348 tests, real Postgres
+cd frontend && npm test                                 # 212 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 345 | 98.12% | 90.11% | 99.19% | 98.56% |
-| Frontend | 211 | 93% | 86.71% | 93.19% | 96.32% |
+| Backend | 348 | 98.13% | 90.48% | 99.19% | 98.56% |
+| Frontend | 212 | 93% | 86.71% | 93.19% | 96.32% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker
