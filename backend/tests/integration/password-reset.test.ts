@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../../src/app';
-import { PasswordResetNotifier } from '../../src/modules/auth/passwordReset.notifier';
+import { LogResetNotifier, PasswordResetNotifier } from '../../src/modules/auth/passwordReset.notifier';
 import { resetDb, testDb } from '../helpers/db';
 import { bearer, createAdmin, registerUser, TestUser } from '../helpers/auth';
 
@@ -169,5 +169,35 @@ describe('POST /api/auth/reset-password', () => {
 
     expect(me.status).toBe(200);
     expect(me.body.user.email).toBe(admin.email);
+  });
+});
+
+describe('reset link delivery', () => {
+  it('still answers 202 when delivery fails, and logs the failure without the link', async () => {
+    const errors: unknown[][] = [];
+    const spy = jest.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
+    const failing: PasswordResetNotifier = { sendResetLink: () => Promise.reject(new Error('SMTP down')) };
+    const brokenApp = createApp({ resetNotifier: failing, appUrl: 'https://tickets.example.com' });
+
+    const res = await request(brokenApp)
+      .post('/api/auth/forgot-password')
+      .send({ email: 'alice@example.com' });
+    await new Promise((resolve) => setImmediate(resolve));
+    spy.mockRestore();
+
+    expect(res.status).toBe(202);
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0][0])).toBe('[password-reset] delivery failed');
+  });
+
+  it('the default notifier writes the link to the server log', async () => {
+    const lines: string[] = [];
+    await new LogResetNotifier((line) => lines.push(line)).sendResetLink(
+      { email: 'alice@example.com' },
+      'https://tickets.example.com/reset-password?token=abc',
+    );
+    expect(lines).toEqual([
+      '[password-reset] Reset link for alice@example.com: https://tickets.example.com/reset-password?token=abc',
+    ]);
   });
 });
