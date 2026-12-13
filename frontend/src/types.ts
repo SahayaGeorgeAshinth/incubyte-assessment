@@ -29,6 +29,8 @@ export interface Booking {
   bookedAt: string
   status: BookingStatus
   cancelledAt: string | null
+  /** When the guest was checked in at the door; null until then. */
+  checkedInAt?: string | null
   event: EventItem
 }
 
@@ -85,10 +87,19 @@ export interface Attendee {
   email: string
   tickets: number
   bookedAt: string
+  checkedInAt?: string | null
 }
 
 export interface AttendeeList {
   event: { id: string; code: string; name: string; dateTime: string }
   totalTickets: number
+  checkedInTickets?: number
   attendees: Attendee[]
+}
+
+/** POST /admin/events/:id/check-in and its undo. */
+export interface CheckInResponse {
+  result: 'CHECKED_IN' | 'ALREADY_CHECKED_IN' | 'NOT_CHECKED_IN'
+  ticket: { bookingId: string; ref: string; name: string; email: string; tickets: number; checkedInAt: string | null }
+  totals: { checkedInTickets: number; totalTickets: number }
 }
