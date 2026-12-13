@@ -15,7 +15,8 @@ dashboard. Seat inventory is race-safe: concurrent requests can never oversell a
 | Email | `admin@example.com` |
 | Password | `examplePassword@123` |
 
-This is an admin account, so it can see both the user screens and the admin screens.
+This is an admin account, so it can see both the user screens and the admin screens. Its password is locked
+(`PROTECTED_ACCOUNTS`), so the login keeps working for every reviewer.
 You can also register a normal user. The demo runs on Render's free plan, which sleeps when idle, so the
 first load can take about a minute.
 
@@ -167,14 +168,14 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 231 tests, real Postgres
+cd backend && createdb booking_test && npm test        # 234 tests, real Postgres
 cd frontend && npm test                                 # 139 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 231 | 99.18% | 90.90% | 100% | 99.45% |
+| Backend | 234 | 99.18% | 91.07% | 100% | 99.46% |
 | Frontend | 139 | 90.28% | 84.35% | 89.01% | 93.87% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
