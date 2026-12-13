@@ -80,7 +80,10 @@ describe('admin promo codes', () => {
     [{ code: 'TOOMUCH', percentOff: 101 }, 'Discount must be between 1% and 100%'],
     [{ code: 'HALF', percentOff: 12.5 }, 'Discount must be a whole percentage'],
     [{ code: 'NONE', percentOff: 10, maxUses: 0 }, 'Uses must be at least 1'],
-    [{ code: 'OLD', percentOff: 10, expiresAt: new Date(Date.now() - DAY).toISOString() }, 'Expiry must be in the future'],
+    [
+      { code: 'OLD', percentOff: 10, expiresAt: new Date(Date.now() - DAY).toISOString() },
+      'Expiry must be in the future',
+    ],
   ])('validates %j', async (body, message) => {
     const res = await createCode(body);
     expect(res.status).toBe(400);
@@ -88,7 +91,11 @@ describe('admin promo codes', () => {
   });
 
   it('refuses a code for an unknown event', async () => {
-    const res = await createCode({ code: 'GHOST', percentOff: 10, eventId: '00000000-0000-4000-8000-000000000000' });
+    const res = await createCode({
+      code: 'GHOST',
+      percentOff: 10,
+      eventId: '00000000-0000-4000-8000-000000000000',
+    });
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('Event not found');
   });
@@ -122,7 +129,13 @@ describe('using a promo code', () => {
     const res = await check(alice, event.id, { code: 'save15', tickets: 3 });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ code: 'SAVE15', percentOff: 15, subtotal: 299.97, discount: 45, total: 254.97 });
+    expect(res.body).toEqual({
+      code: 'SAVE15',
+      percentOff: 15,
+      subtotal: 299.97,
+      discount: 45,
+      total: 254.97,
+    });
   });
 
   it('charges the discounted total, records the code and counts a use', async () => {
@@ -156,8 +169,15 @@ describe('using a promo code', () => {
     await createCode({ code: 'OTHERONLY', percentOff: 10, eventId: other.id });
     await createCode({ code: 'ONCE', percentOff: 10, maxUses: 1 });
     await book(bob, event.id, { tickets: 1, promoCode: 'ONCE' });
-    const expired = await createCode({ code: 'SOON', percentOff: 10, expiresAt: new Date(Date.now() + 60_000).toISOString() });
-    await testDb.promoCode.update({ where: { id: expired.body.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const expired = await createCode({
+      code: 'SOON',
+      percentOff: 10,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await testDb.promoCode.update({
+      where: { id: expired.body.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
 
     const cases: [string, string][] = [
       ['NOPE', 'Promo code NOPE is not valid'],

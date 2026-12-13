@@ -44,6 +44,8 @@ describe('POST /api/events/:id/book', () => {
       tickets: 3,
       unitPrice: 19.99,
       totalPrice: 59.97,
+      discount: 0,
+      promoCode: null,
       status: 'CONFIRMED',
       bookedAt: expect.any(String),
       cancelledAt: null,

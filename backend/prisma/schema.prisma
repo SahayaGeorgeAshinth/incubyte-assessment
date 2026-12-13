@@ -66,6 +66,7 @@ model Event {
   updatedAt          DateTime        @updatedAt
   bookings           Booking[]
   waitlist           WaitlistEntry[]
+  promoCodes         PromoCode[]
 
   @@index([dateTime])
 }
@@ -90,6 +91,9 @@ model Booking {
   checkedInAt    DateTime?
   /// Client-chosen key that makes retries of the same booking request safe (unique per user).
   idempotencyKey String?
+  /// The promo code applied at booking time (as typed, in capitals) and the amount it took off.
+  promoCode      String?
+  discount       Decimal       @default(0) @db.Decimal(12, 2)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   event          Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
@@ -110,4 +114,21 @@ model WaitlistEntry {
 
   @@unique([userId, eventId])
   @@index([eventId, createdAt])
+}
+
+/// A percentage discount admins hand out. Optional limits: one event, a number of uses, an expiry.
+/// A use is spent when a booking is made and is not given back if the booking is later cancelled.
+model PromoCode {
+  id         String    @id @default(uuid())
+  code       String    @unique
+  percentOff Int
+  eventId    String?
+  maxUses    Int?
+  usedCount  Int       @default(0)
+  expiresAt  DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  event      Event?    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
 }
