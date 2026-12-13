@@ -178,6 +178,34 @@ describe('when seats free up', () => {
     expect(await testDb.waitlistEntry.count()).toBe(0);
   });
 
+  it('tells everyone waiting when an admin raises the seat count by editing the event', async () => {
+    const { event } = await soldOut('Jazz Night');
+    await join(alice, event.id);
+
+    const res = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ seatsAvailable: 4 });
+
+    expect(res.status).toBe(200);
+    expect(notifier.sent.map((n) => n.to.email)).toEqual(['alice@example.com']);
+    expect(notifier.sent[0].body).toContain('4 seats');
+    expect(await testDb.waitlistEntry.count()).toBe(0);
+  });
+
+  it('keeps people waiting when an edit leaves the event sold out', async () => {
+    const { event } = await soldOut('Jazz Night');
+    await join(alice, event.id);
+
+    await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ venue: 'Main Hall' });
+
+    expect(notifier.sent).toHaveLength(0);
+    expect(await testDb.waitlistEntry.count()).toBe(1);
+  });
+
   it('tells waiting people when the event is cancelled instead', async () => {
     const { event } = await soldOut('Jazz Night');
     await join(alice, event.id);
