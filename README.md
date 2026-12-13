@@ -13,7 +13,7 @@ dashboard. Seat inventory is race-safe: concurrent requests can never oversell a
 | Reviewer login | |
 | --- | --- |
 | Email | `admin@example.com` |
-| Password | `YOUR-PASSWORD-HERE` |
+| Password | `examplePassword@123` |
 
 This is an admin account, so it can see both the user screens and the admin screens..
 You can also register a normal user. The demo runs on Render's free plan, which sleeps when idle, so the
