@@ -26,7 +26,7 @@ Everyone who registers through the API is a regular user; there is no way to sel
 
 ```bash
 createdb booking_test         # once; connection string lives in .env.test
-npm test                      # 234 tests, runs migrations on the test DB first
+npm test                      # 264 tests, runs migrations on the test DB first
 npm run test:coverage         # coverage report in coverage/
 ```
 
@@ -64,6 +64,8 @@ everything except register, login, forgot password, reset password and health ne
 | GET | `/bookings/:id/calendar.ics` | booking owner |
 | GET | `/admin/stats` (seats sold, revenue, occupancy) | admin |
 | GET | `/admin/events/:id/attendees` (`?format=csv`) | admin |
+| POST | `/admin/events/:id/check-in` (QR text, booking id or reference) | admin |
+| DELETE | `/admin/events/:id/check-in/:bookingId` (undo) | admin |
 
 Interactive docs: Swagger UI at `/api/docs`, raw OpenAPI 3 at `/api/openapi.json`.
 
@@ -119,6 +121,9 @@ tests/                 integration (Supertest + real DB) and unit tests
 - Calendar files and attendee CSVs escape user text (RFC 5545 and RFC 4180), and the CSV neutralises cells that
   spreadsheets would run as formulas.
 - Only the person who made a booking can cancel it (not even an admin), and only once.
+- A ticket checks in at the door exactly once, even under simultaneous scans; a repeat scan reports the first
+  check-in time. Cancelled bookings, tickets for another event, ambiguous references and scans more than 24 hours
+  after the start are refused. A checked-in booking can't be cancelled, and a cancel racing a scan can't both win.
 - Upcoming events with confirmed bookings cannot be deleted; otherwise bookings are removed with the event.
 - Events cannot be created in or moved into the past; price 0 (free) and 0 seats are allowed.
 - Search: case-insensitive partial name and venue, category, inclusive date range (a date-only `to` covers the

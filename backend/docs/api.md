@@ -63,9 +63,20 @@ case-insensitively.
 - `POST /api/bookings/:id/cancel` -> 200 `Booking` (status CANCELLED, seats returned).
   403 if not owner, 409 if already cancelled or event started, 404 if not found.
 - `GET /api/bookings/:id/calendar.ics` -> 200 `text/calendar` file for the booking (owner only; 403 / 404).
+- Bookings carry `checkedInAt` (null until the guest is checked in at the door). Cancelling a checked-in booking
+  is 409.
 
 ## Admin (admin only)
 - `GET /api/admin/stats` -> 200 sales totals and per-event figures.
 - `GET /api/admin/events/:id/attendees` -> 200 `{ event, totalTickets, attendees: [{ bookingId, name, email,
   tickets, bookedAt }] }` for confirmed bookings, oldest first. `?format=csv` returns `text/csv` with formula
-  injection neutralised. 404 if the event does not exist; 400 for another format.
+  injection neutralised. 404 if the event does not exist; 400 for another format. Each attendee also has
+  `checkedInAt`, the list has `checkedInTickets`, and the CSV ends with a "Checked in at" column.
+- `POST /api/admin/events/:id/check-in` with `{ "code": "..." }` -> 200 `{ result, ticket: { bookingId, ref, name,
+  email, tickets, checkedInAt }, totals: { checkedInTickets, totalTickets } }`. `code` is the QR text
+  (`TICKETHIVE:<booking id>`), the bare booking id or the 8-character reference, in any letter case. `result` is
+  `CHECKED_IN`, or `ALREADY_CHECKED_IN` with the first check-in time. 400 for an empty code or one that isn't a
+  TicketHive ticket; 404 for an unknown event or no matching booking for this event; 409 for a cancelled booking,
+  a ticket for another event, a reference shared by two bookings, or more than 24 hours after the start.
+- `DELETE /api/admin/events/:id/check-in/:bookingId` -> 200, same shape with `result: "NOT_CHECKED_IN"`; undoes a
+  mistaken check-in. 404 if the booking is not for this event.

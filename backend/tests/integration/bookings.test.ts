@@ -47,6 +47,7 @@ describe('POST /api/events/:id/book', () => {
       status: 'CONFIRMED',
       bookedAt: expect.any(String),
       cancelledAt: null,
+      checkedInAt: null,
       event: expect.objectContaining({ id: event.id, seatsAvailable: 7 }),
     });
     expect(await seatsOf(event.id)).toBe(7);

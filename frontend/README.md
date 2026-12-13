@@ -14,7 +14,7 @@ npm run dev                 # http://localhost:5173
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on port 5173 |
-| `npm test` | Vitest + Testing Library (140 tests) |
+| `npm test` | Vitest + Testing Library (165 tests) |
 | `npm run coverage` | Tests with V8 coverage (~94% lines) |
 | `npm run typecheck` | `tsc -b` |
 | `npm run build` | Type-check and production build to `dist/` |
@@ -34,10 +34,12 @@ npm run dev                 # http://localhost:5173
   that refreshes the list, double-submit protection, and an `Idempotency-Key` per request that is reused on
   retry so a lost response can never book twice.
 - **My bookings**: Upcoming / Past / Cancelled tabs, confirm-before-cancel, Cancel disabled once the
-  event has started, booking reference and totals, and "Add to calendar" (.ics download) for confirmed bookings.
+  event has started, booking reference and totals, "Add to calendar" (.ics download) for confirmed bookings, a "Google Calendar" link for
+  upcoming ones, and a QR e-ticket that shows when it was used. Cancel is disabled once the guest is checked in.
 - **Admin** (role `ADMIN` only): event table with stats, create / edit (sends only changed fields) /
   delete with confirmation, add seats, server field errors mapped onto the form (e.g. duplicate code), and an
-  attendee list per event with CSV download.
+  attendee list per event with CSV download and who has arrived, and a door check-in screen per event that works
+  with keyboard-style QR scanners, shows a running count and can undo a mistaken check-in.
 - **Accessibility and responsiveness**: labelled inputs with linked error messages, focus-trapped modals
   with Escape to close and an inert background, skip link, keyboard-friendly tabs, mobile menu and
   bottom-sheet dialogs.

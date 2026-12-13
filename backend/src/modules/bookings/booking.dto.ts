@@ -13,6 +13,7 @@ export interface BookingDto {
   status: Booking['status'];
   bookedAt: string;
   cancelledAt: string | null;
+  checkedInAt: string | null;
   event: EventDto;
 }
 
@@ -26,5 +27,6 @@ export const toBookingDto = (booking: BookingWithEvent): BookingDto => ({
   status: booking.status,
   bookedAt: booking.bookedAt.toISOString(),
   cancelledAt: booking.cancelledAt ? booking.cancelledAt.toISOString() : null,
+  checkedInAt: booking.checkedInAt ? booking.checkedInAt.toISOString() : null,
   event: toEventDto(booking.event),
 });

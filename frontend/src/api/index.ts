@@ -1,5 +1,5 @@
 import { download, request } from './client'
-import type { AdminStats, AttendeeList, AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from '../types'
+import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventFilters, EventInput, EventItem, User } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -59,4 +59,11 @@ export const adminApi = {
   attendees: (eventId: string, signal?: AbortSignal) =>
     request<AttendeeList>(`/admin/events/${encodeURIComponent(eventId)}/attendees`, { signal }),
   attendeesCsv: (eventId: string) => download(`/admin/events/${encodeURIComponent(eventId)}/attendees?format=csv`),
+  checkIn: (eventId: string, code: string) =>
+    request<CheckInResponse>(`/admin/events/${encodeURIComponent(eventId)}/check-in`, { method: 'POST', body: { code } }),
+  undoCheckIn: (eventId: string, bookingId: string) =>
+    request<CheckInResponse>(
+      `/admin/events/${encodeURIComponent(eventId)}/check-in/${encodeURIComponent(bookingId)}`,
+      { method: 'DELETE' },
+    ),
 }
