@@ -42,6 +42,7 @@ describe('GET /api/admin/events/:id/attendees', () => {
     expect(res.body).toEqual({
       event: { id: event.id, code: 'GIG-1', name: 'Gig', dateTime: event.dateTime.toISOString() },
       totalTickets: 3,
+      checkedInTickets: 0,
       attendees: [
         {
           bookingId: first.id,
@@ -49,6 +50,7 @@ describe('GET /api/admin/events/:id/attendees', () => {
           email: 'alice@example.com',
           tickets: 2,
           bookedAt: first.bookedAt.toISOString(),
+          checkedInAt: null,
         },
         {
           bookingId: third.id,
@@ -56,6 +58,7 @@ describe('GET /api/admin/events/:id/attendees', () => {
           email: 'bob@example.com',
           tickets: 1,
           bookedAt: third.bookedAt.toISOString(),
+          checkedInAt: null,
         },
       ],
     });
@@ -80,7 +83,7 @@ describe('GET /api/admin/events/:id/attendees', () => {
     expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(res.headers['content-disposition']).toBe('attachment; filename="attendees-GIG-1.csv"');
     const [header, row] = res.text.split('\r\n');
-    expect(header).toBe('Booking ID,Name,Email,Tickets,Booked at');
+    expect(header).toBe('Booking ID,Name,Email,Tickets,Booked at,Checked in at');
     expect(row).toContain(`"'=HYPERLINK(""http://x"")"`);
   });
 

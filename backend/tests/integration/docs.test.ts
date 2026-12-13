@@ -44,6 +44,8 @@ describe('API documentation', () => {
         'GET /bookings/{id}/calendar.ics',
         'GET /admin/stats',
         'GET /admin/events/{id}/attendees',
+        'POST /admin/events/{id}/check-in',
+        'DELETE /admin/events/{id}/check-in/{bookingId}',
       ].sort(),
     );
   });
