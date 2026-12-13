@@ -33,4 +33,30 @@ describe('env', () => {
     process.env.PROTECTED_ACCOUNTS = ' Admin@Example.com ,reviewer@example.com,';
     expect(env.protectedAccounts).toEqual(['admin@example.com', 'reviewer@example.com']);
   });
+  it('has no email service unless BREVO_API_KEY and EMAIL_FROM are both set', () => {
+    delete process.env.BREVO_API_KEY;
+    delete process.env.EMAIL_FROM;
+    expect(env.email).toBeUndefined();
+
+    process.env.BREVO_API_KEY = 'xkeysib-test';
+    process.env.EMAIL_FROM = ' tickets@example.com ';
+    expect(env.email).toEqual({
+      apiKey: 'xkeysib-test',
+      fromEmail: 'tickets@example.com',
+      fromName: 'TicketHive',
+    });
+
+    process.env.EMAIL_FROM_NAME = 'Hive Tickets';
+    expect(env.email?.fromName).toBe('Hive Tickets');
+  });
+
+  it('refuses to start with only half of the email settings', () => {
+    process.env.BREVO_API_KEY = 'xkeysib-test';
+    delete process.env.EMAIL_FROM;
+    expect(() => env.email).toThrow('BREVO_API_KEY and EMAIL_FROM must be set together');
+
+    delete process.env.BREVO_API_KEY;
+    process.env.EMAIL_FROM = 'tickets@example.com';
+    expect(() => env.email).toThrow('BREVO_API_KEY and EMAIL_FROM must be set together');
+  });
 });

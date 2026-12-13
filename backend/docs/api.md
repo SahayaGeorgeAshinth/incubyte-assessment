@@ -42,9 +42,9 @@ case-insensitively.
 - `POST /api/auth/login` `{ email, password }` -> 200 `{ token, user }`; 401 "Invalid email or password".
 - `GET /api/auth/me` -> 200 `{ user }` (protected).
 - `POST /api/auth/forgot-password` `{ email }` -> 202 `{ message, emailDelivery }`, the same answer whether or not
-  the account exists. The reset link (`<APP_URL>/reset-password?token=...`, valid 30 minutes, single use) is written
-  to the server log until an email service is connected; until then `emailDelivery` is `false` and the message says
-  no link will arrive.
+  the account exists. The reset link (`<APP_URL>/reset-password?token=...`, valid 30 minutes, single use) is emailed
+  through Brevo when `BREVO_API_KEY` and `EMAIL_FROM` are set (`emailDelivery: true`). Without them it is written to
+  the server log, `emailDelivery` is `false` and the message says no link will arrive.
 - `POST /api/auth/reset-password` `{ token, password }` -> 200 `{ message }`; 400 "This reset link is invalid or has
   expired". Signs out every existing session.
 - `POST /api/auth/change-password` (protected) `{ currentPassword, newPassword }` -> 200 `{ token, user }`.
@@ -78,8 +78,8 @@ case-insensitively.
 - `GET /api/waitlist/me` -> 200 `[{ eventId, position, joinedAt, event }]` for upcoming events.
 - When seats come back (a cancellation, added seats or an edit that raises seats), everyone waiting is notified in
   join order and the waitlist is cleared; seats go to whoever books first.
-- Notices (event cancelled, seats free) go through a `Notifier`. Until an email service is connected it is the
-  `LogNotifier`, which writes each notice to the server log instead of emailing it.
+- Notices (event cancelled, seats free) go through a `Notifier`: the `EmailNotifier` (Brevo) when `BREVO_API_KEY` and
+  `EMAIL_FROM` are set, otherwise the `LogNotifier`, which writes each notice to the server log.
 
 ## Bookings (protected)
 - `POST /api/events/:id/book` `{ tickets, promoCode? }` integer >= 1 (max 10 per booking) -> 201 `Booking`.

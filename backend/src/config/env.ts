@@ -62,6 +62,17 @@ export const env = {
       .map((email) => email.trim().toLowerCase())
       .filter(Boolean);
   },
+  /**
+   * Brevo email settings. Without them notices and reset links go to the server log.
+   * Half a configuration is a mistake, so it stops the server instead of quietly logging.
+   */
+  get email(): { apiKey: string; fromEmail: string; fromName: string } | undefined {
+    const apiKey = process.env.BREVO_API_KEY?.trim();
+    const fromEmail = process.env.EMAIL_FROM?.trim();
+    if (!apiKey && !fromEmail) return undefined;
+    if (!apiKey || !fromEmail) throw new Error('BREVO_API_KEY and EMAIL_FROM must be set together');
+    return { apiKey, fromEmail, fromName: process.env.EMAIL_FROM_NAME?.trim() || 'TicketHive' };
+  },
   get corsOrigins(): string[] {
     return (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
       .split(',')

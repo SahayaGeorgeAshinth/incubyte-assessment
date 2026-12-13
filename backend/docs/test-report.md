@@ -1,60 +1,19 @@
 # Backend test report
 
-Generated 2026-12-13T13:16Z with `npm run test:coverage` against PostgreSQL 16.
+Generated 2026-12-13T13:28Z with `npm run test:coverage` against PostgreSQL 16.
 
 ```
-Statements   : 98.13% ( 999/1018 )
-Branches     : 90.48% ( 314/347 )
-Functions    : 99.19% ( 245/247 )
-Lines        : 98.56% ( 894/907 )
-Test Suites: 28 passed, 28 total
-Tests:       348 passed, 348 total
+Statements   : 97.99% ( 1027/1048 )
+Branches     : 90.5% ( 324/358 )
+Functions    : 98.44% ( 253/257 )
+Lines        : 98.6% ( 919/932 )
+Test Suites: 29 passed, 29 total
+Tests:       356 passed, 356 total
 ```
 
 ## Test cases
 
 ```
-PASS tests/integration/check-in.test.ts
-  POST /api/admin/events/:id/check-in
-    ✓ checks in a ticket from its QR code and reports the door count
-    ✓ accepts the bare booking id, any letter case and surrounding spaces
-    ✓ accepts the ticket link that the QR code holds, from any TicketHive address
-    ✓ refuses a link that is not a TicketHive ticket link
-    ✓ accepts the 8-character reference printed on the ticket
-    ✓ asks for the full code when a short reference matches more than one booking
-    ✓ reports a second scan of the same ticket without checking it in again
-    ✓ lets exactly one of several simultaneous scans check the ticket in
-    ✓ refuses a cancelled booking
-    ✓ refuses a ticket for a different event and names that event
-    ✓ does not find a reference that belongs to another event
-    ✓ returns 404 for a well-formed code that matches no booking
-    ✓ rejects an empty code with 400
-    ✓ rejects a missing code with 400
-    ✓ rejects a code that is not text with 400
-    ✓ rejects a QR code from somewhere else with 400
-    ✓ rejects a reference that is too short with 400
-    ✓ rejects an absurdly long code with 400
-    ✓ closes check-in a day after the event starts
-    ✓ still allows check-in after the doors open and the event has started
-    ✓ returns 404 for an unknown event
-    ✓ is for admins only
-  GET /api/admin/tickets/:bookingId
-    ✓ shows door staff whose ticket it is and which event it is for, without checking it in
-    ✓ shows a cancelled booking and an earlier check-in as they are
-    ✓ returns 404 when no booking matches, including for text that is not a booking id
-    ✓ is for admins only
-  DELETE /api/admin/events/:id/check-in/:bookingId
-    ✓ undoes a check-in made by mistake
-    ✓ is harmless for a ticket that was never checked in
-    ✓ returns 404 for a booking of another event or no booking at all
-    ✓ returns 404 for an unknown event
-    ✓ counts nothing for an event whose only booking was cancelled
-    ✓ is for admins only
-  check-in and the rest of the app
-    ✓ stops a checked-in booking from being cancelled, so its seats are not resold
-    ✓ lets a cancel and a scan that arrive together never both succeed
-    ✓ shows the check-in time on the guest’s own booking
-    ✓ marks who has arrived on the attendee list and in its CSV
 PASS tests/integration/events.test.ts
   access control
     ✓ requires a token to list events
@@ -132,6 +91,47 @@ PASS tests/integration/events.test.ts
     ✓ rejects a non-numeric price with 400
     ✓ rejects a negative price with 400
     ✓ rejects an unknown category with 400
+PASS tests/integration/check-in.test.ts
+  POST /api/admin/events/:id/check-in
+    ✓ checks in a ticket from its QR code and reports the door count
+    ✓ accepts the bare booking id, any letter case and surrounding spaces
+    ✓ accepts the ticket link that the QR code holds, from any TicketHive address
+    ✓ refuses a link that is not a TicketHive ticket link
+    ✓ accepts the 8-character reference printed on the ticket
+    ✓ asks for the full code when a short reference matches more than one booking
+    ✓ reports a second scan of the same ticket without checking it in again
+    ✓ lets exactly one of several simultaneous scans check the ticket in
+    ✓ refuses a cancelled booking
+    ✓ refuses a ticket for a different event and names that event
+    ✓ does not find a reference that belongs to another event
+    ✓ returns 404 for a well-formed code that matches no booking
+    ✓ rejects an empty code with 400
+    ✓ rejects a missing code with 400
+    ✓ rejects a code that is not text with 400
+    ✓ rejects a QR code from somewhere else with 400
+    ✓ rejects a reference that is too short with 400
+    ✓ rejects an absurdly long code with 400
+    ✓ closes check-in a day after the event starts
+    ✓ still allows check-in after the doors open and the event has started
+    ✓ returns 404 for an unknown event
+    ✓ is for admins only
+  GET /api/admin/tickets/:bookingId
+    ✓ shows door staff whose ticket it is and which event it is for, without checking it in
+    ✓ shows a cancelled booking and an earlier check-in as they are
+    ✓ returns 404 when no booking matches, including for text that is not a booking id
+    ✓ is for admins only
+  DELETE /api/admin/events/:id/check-in/:bookingId
+    ✓ undoes a check-in made by mistake
+    ✓ is harmless for a ticket that was never checked in
+    ✓ returns 404 for a booking of another event or no booking at all
+    ✓ returns 404 for an unknown event
+    ✓ counts nothing for an event whose only booking was cancelled
+    ✓ is for admins only
+  check-in and the rest of the app
+    ✓ stops a checked-in booking from being cancelled, so its seats are not resold
+    ✓ lets a cancel and a scan that arrive together never both succeed
+    ✓ shows the check-in time on the guest’s own booking
+    ✓ marks who has arrived on the attendee list and in its CSV
 PASS tests/integration/bookings.test.ts
   POST /api/events/:id/book
     ✓ creates a confirmed booking, priced at the current ticket price, and decrements seats
@@ -165,6 +165,30 @@ PASS tests/integration/bookings.test.ts
   deleting events that have bookings
     ✓ refuses to delete an upcoming event with confirmed bookings
     ✓ deletes an event whose bookings are all cancelled, together with those bookings
+PASS tests/integration/promo-codes.test.ts
+  admin promo codes
+    ✓ creates a code in capitals and lists it with its usage
+    ✓ refuses a code that already exists, whatever its case
+    ✓ validates {"code":"AB","percentOff":10}
+    ✓ validates {"code":"NO SPACES","percentOff":10}
+    ✓ validates {"code":"ZERO","percentOff":0}
+    ✓ validates {"code":"TOOMUCH","percentOff":101}
+    ✓ validates {"code":"HALF","percentOff":12.5}
+    ✓ validates {"code":"NONE","percentOff":10,"maxUses":0}
+    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T13:28:03.404Z"}
+    ✓ refuses a code for an unknown event
+    ✓ switches a code off, after which it no longer works
+    ✓ is for admins only
+  using a promo code
+    ✓ previews the discount before booking, rounded to the paisa
+    ✓ does not preview a discount for an event that cannot be booked
+    ✓ charges the discounted total, records the code and counts a use
+    ✓ books at full price without a code, and shows no discount
+    ✓ can make tickets free
+    ✓ refuses a bad code and leaves the seats unsold
+    ✓ gives the last use of a code to exactly one of two people booking at once
+    ✓ replays a retried booking with the same code, and refuses the key for a different code
+    ✓ counts discounted totals as revenue on the sales dashboard
 PASS tests/integration/waitlist.test.ts
   ✓ booking a ticket takes you off that event’s waitlist
   ✓ shows admins how many people are waiting for each event
@@ -188,47 +212,26 @@ PASS tests/integration/waitlist.test.ts
     ✓ keeps people waiting when an edit leaves the event sold out
     ✓ tells waiting people when the event is cancelled instead
     ✓ still cancels the booking when a notice cannot be delivered
-PASS tests/integration/promo-codes.test.ts
-  admin promo codes
-    ✓ creates a code in capitals and lists it with its usage
-    ✓ refuses a code that already exists, whatever its case
-    ✓ validates {"code":"AB","percentOff":10}
-    ✓ validates {"code":"NO SPACES","percentOff":10}
-    ✓ validates {"code":"ZERO","percentOff":0}
-    ✓ validates {"code":"TOOMUCH","percentOff":101}
-    ✓ validates {"code":"HALF","percentOff":12.5}
-    ✓ validates {"code":"NONE","percentOff":10,"maxUses":0}
-    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T13:16:00.843Z"}
-    ✓ refuses a code for an unknown event
-    ✓ switches a code off, after which it no longer works
-    ✓ is for admins only
-  using a promo code
-    ✓ previews the discount before booking, rounded to the paisa
-    ✓ does not preview a discount for an event that cannot be booked
-    ✓ charges the discounted total, records the code and counts a use
-    ✓ books at full price without a code, and shows no discount
-    ✓ can make tickets free
-    ✓ refuses a bad code and leaves the seats unsold
-    ✓ gives the last use of a code to exactly one of two people booking at once
-    ✓ replays a retried booking with the same code, and refuses the key for a different code
-    ✓ counts discounted totals as revenue on the sales dashboard
-PASS tests/integration/cancel-event.test.ts
-  POST /api/events/:id/cancel
-    ✓ cancels the event and every confirmed booking, and returns the seats
-    ✓ tells each affected guest once, with the reason
-    ✓ works without a reason, and treats a blank reason as none
-    ✓ keeps the reason on one line, so it reads cleanly in notices and logs
-    ✓ rejects a reason over 500 characters
-    ✓ refuses to cancel twice, an event that has started, or an unknown event
-    ✓ is for admins only
-  a cancelled event
-    ✓ drops out of the listing and search, but can still be opened
-    ✓ cannot be booked
-    ✓ cannot be edited, given more seats or checked in, but can be deleted
-    ✓ shows on the guest's bookings with the organiser's reason
-    ✓ is not counted as upcoming on the sales dashboard
-  cancelling while people are booking
-    ✓ never leaves a confirmed booking on a cancelled event
+PASS tests/integration/password-reset.test.ts
+  POST /api/auth/forgot-password
+    ✓ says plainly that no email will arrive when email is not switched on
+    ✓ sends a single-use reset link for a known email and answers generically
+    ✓ gives the same answer for an unknown email and sends nothing, so accounts cannot be discovered
+    ✓ stores only a hash of the token, never the token itself
+    ✓ rejects an invalid email with 400
+  POST /api/auth/reset-password
+    ✓ sets the new password, so the old one stops working
+    ✓ signs out every existing session of the account
+    ✓ works only once
+    ✓ lets exactly one of several simultaneous uses of the same link succeed
+    ✓ rejects an expired link
+    ✓ invalidates older links when a new one is requested
+    ✓ rejects a made-up token
+    ✓ applies the same password rules as registration and keeps the link usable
+    ✓ cannot be used to take over a different account
+  reset link delivery
+    ✓ still answers 202 when delivery fails, and logs the failure without the link
+    ✓ the default notifier writes the link to the server log
 PASS tests/integration/auth.test.ts
   POST /api/auth/register
     ✓ creates a USER account and returns a token without exposing the password hash
@@ -263,33 +266,23 @@ PASS tests/integration/auth.test.ts
     ✓ rejects an expired token
     ✓ rejects an unsigned (alg "none") token
     ✓ rejects a valid token whose user no longer exists
-PASS tests/integration/concurrency.test.ts
-  seat inventory under concurrent load
-    ✓ never oversells when many users request different ticket counts at once
-    ✓ sells out exactly when demand exceeds supply by single tickets
-    ✓ keeps the invariant when bookings and cancellations interleave
-    ✓ keeps the invariant when an admin adds seats during a booking rush
-    ✓ lets only one of many concurrent cancels of the same booking return seats
-PASS tests/integration/password-reset.test.ts
-  POST /api/auth/forgot-password
-    ✓ says plainly that no email will arrive when email is not switched on
-    ✓ sends a single-use reset link for a known email and answers generically
-    ✓ gives the same answer for an unknown email and sends nothing, so accounts cannot be discovered
-    ✓ stores only a hash of the token, never the token itself
-    ✓ rejects an invalid email with 400
-  POST /api/auth/reset-password
-    ✓ sets the new password, so the old one stops working
-    ✓ signs out every existing session of the account
-    ✓ works only once
-    ✓ lets exactly one of several simultaneous uses of the same link succeed
-    ✓ rejects an expired link
-    ✓ invalidates older links when a new one is requested
-    ✓ rejects a made-up token
-    ✓ applies the same password rules as registration and keeps the link usable
-    ✓ cannot be used to take over a different account
-  reset link delivery
-    ✓ still answers 202 when delivery fails, and logs the failure without the link
-    ✓ the default notifier writes the link to the server log
+PASS tests/integration/cancel-event.test.ts
+  POST /api/events/:id/cancel
+    ✓ cancels the event and every confirmed booking, and returns the seats
+    ✓ tells each affected guest once, with the reason
+    ✓ works without a reason, and treats a blank reason as none
+    ✓ keeps the reason on one line, so it reads cleanly in notices and logs
+    ✓ rejects a reason over 500 characters
+    ✓ refuses to cancel twice, an event that has started, or an unknown event
+    ✓ is for admins only
+  a cancelled event
+    ✓ drops out of the listing and search, but can still be opened
+    ✓ cannot be booked
+    ✓ cannot be edited, given more seats or checked in, but can be deleted
+    ✓ shows on the guest's bookings with the organiser's reason
+    ✓ is not counted as upcoming on the sales dashboard
+  cancelling while people are booking
+    ✓ never leaves a confirmed booking on a cancelled event
 PASS tests/integration/idempotency.test.ts
   Idempotent booking (Idempotency-Key header)
     ✓ replays the original booking when the same key is sent again, without taking more seats
@@ -303,6 +296,13 @@ PASS tests/integration/idempotency.test.ts
     ✓ rejects a key that is too long with 400
     ✓ rejects a key that is full of unsafe characters with 400
     ✓ still books normally without a key
+PASS tests/integration/concurrency.test.ts
+  seat inventory under concurrent load
+    ✓ never oversells when many users request different ticket counts at once
+    ✓ sells out exactly when demand exceeds supply by single tickets
+    ✓ keeps the invariant when bookings and cancellations interleave
+    ✓ keeps the invariant when an admin adds seats during a booking rush
+    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password
     ✓ changes the password and returns a fresh token for the current session
@@ -314,6 +314,14 @@ PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password for protected demo accounts
     ✓ refuses with 403 for an account listed in PROTECTED_ACCOUNTS and keeps the old password
     ✓ still lets accounts that are not listed change their password
+PASS tests/integration/ticket-limit.test.ts
+  Per-person ticket limit for one event
+    ✓ is 10 tickets
+    ✓ allows several bookings up to the limit in total
+    ✓ rejects a booking that would take the person past the limit, and keeps the seats
+    ✓ does not count cancelled bookings
+    ✓ counts each event and each person separately
+    ✓ holds under parallel requests from the same person
 PASS tests/integration/attendees.test.ts
   GET /api/admin/events/:id/attendees
     ✓ lists confirmed bookings in booking order with the ticket total
@@ -331,19 +339,16 @@ PASS tests/integration/stats.test.ts
     ✓ aggregates totals across all events and counts only future ones as upcoming
     ✓ reports zero occupancy for an event with no capacity instead of dividing by zero
     ✓ orders events by date, soonest first
-PASS tests/integration/ticket-limit.test.ts
-  Per-person ticket limit for one event
-    ✓ is 10 tickets
-    ✓ allows several bookings up to the limit in total
-    ✓ rejects a booking that would take the person past the limit, and keeps the seats
-    ✓ does not count cancelled bookings
-    ✓ counts each event and each person separately
-    ✓ holds under parallel requests from the same person
 PASS tests/integration/calendar.test.ts
   GET /api/bookings/:id/calendar.ics
     ✓ downloads the booking as an iCalendar file named after the event code
     ✓ hides other people's bookings with 403
     ✓ returns 404 for an unknown booking and 401 without a token
+PASS tests/integration/docs.test.ts
+  API documentation
+    ✓ serves a valid OpenAPI 3 document at /api/openapi.json
+    ✓ documents every public endpoint of the API
+    ✓ serves interactive Swagger UI at /api/docs without needing a token
 PASS tests/integration/security.test.ts
   security headers
     ✓ sets hardened HTTP headers on every response
@@ -355,11 +360,16 @@ PASS tests/integration/security.test.ts
     ✓ keeps the auth limit separate from the rest of the API
     ✓ applies a general limit to all API routes
     ✓ does not share counters between separately created apps
-PASS tests/integration/docs.test.ts
-  API documentation
-    ✓ serves a valid OpenAPI 3 document at /api/openapi.json
-    ✓ documents every public endpoint of the API
-    ✓ serves interactive Swagger UI at /api/docs without needing a token
+PASS tests/integration/static.test.ts
+  serving the built website (single-service deploys)
+    ✓ serves index.html at the root
+    ✓ serves static assets with long-lived caching
+    ✓ falls back to index.html for client-side routes
+    ✓ keeps JSON 404s for unknown API routes
+    ✓ still answers API requests
+    ✓ returns 404 for a missing asset instead of the HTML shell
+  without a static directory
+    ✓ does not serve anything outside /api
 PASS tests/integration/app.test.ts
   app basics
     ✓ GET /api/health reports the service is up
@@ -371,25 +381,6 @@ PASS tests/integration/app.test.ts
       ✓ reports the deployed commit so a deploy can be confirmed
       ✓ reports a null commit when the host does not provide one
       ✓ needs no sign-in
-PASS tests/integration/static.test.ts
-  serving the built website (single-service deploys)
-    ✓ serves index.html at the root
-    ✓ serves static assets with long-lived caching
-    ✓ falls back to index.html for client-side routes
-    ✓ keeps JSON 404s for unknown API routes
-    ✓ still answers API requests
-    ✓ returns 404 for a missing asset instead of the HTML shell
-  without a static directory
-    ✓ does not serve anything outside /api
-PASS tests/unit/errorHandler.test.ts
-  errorHandler
-    ✓ maps HttpErrors to their status and message
-    ✓ hides unexpected errors behind a generic 500
-    ✓ rejects oversized bodies with 413
-    with request IDs
-      ✓ tells the user the request ID on an unexpected error so support can find it
-      ✓ logs the unexpected error once, with the request ID, method and path
-      ✓ does not log expected HTTP errors
 PASS tests/unit/requestId.test.ts
   requestId middleware
     ✓ gives every response a fresh request ID when the client sends none
@@ -399,6 +390,34 @@ PASS tests/unit/requestId.test.ts
     ✓ replaces an unsafe incoming ID (markup) with a fresh one
     ✓ replaces an unsafe incoming ID (spaces) with a fresh one
     ✓ replaces an unsafe incoming ID (empty) with a fresh one
+PASS tests/unit/errorHandler.test.ts
+  errorHandler
+    ✓ maps HttpErrors to their status and message
+    ✓ hides unexpected errors behind a generic 500
+    ✓ rejects oversized bodies with 413
+    with request IDs
+      ✓ tells the user the request ID on an unexpected error so support can find it
+      ✓ logs the unexpected error once, with the request ID, method and path
+      ✓ does not log expected HTTP errors
+PASS tests/unit/auth.service.test.ts
+  AuthService.login
+    ✓ still runs a password comparison for unknown emails, so response time does not reveal which emails exist
+PASS tests/unit/requireRole.test.ts
+  requireRole
+    ✓ lets an admin through
+    ✓ forbids a regular user
+    ✓ rejects an unauthenticated request
+PASS tests/unit/email.test.ts
+  BrevoEmailSender
+    ✓ sends a plain-text email through Brevo's API with the key in a header
+    ✓ fails with the status when Brevo refuses, without repeating the key
+  EmailResetNotifier
+    ✓ emails the reset link and says it really delivers email
+  EmailNotifier
+    ✓ emails a notice as it is written
+  notifiersFromConfig
+    ✓ logs instead of emailing when no email service is configured
+    ✓ emails when Brevo is configured
 PASS tests/unit/calendar.test.ts
   escapeIcsText
     ✓ escapes backslashes, semicolons, commas and newlines as RFC 5545 requires
@@ -418,21 +437,8 @@ PASS tests/unit/env.test.ts
     ✓ parses a comma-separated list of CORS origins
     ✓ defaults the port to 4000
     ✓ parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default
-PASS tests/unit/requireRole.test.ts
-  requireRole
-    ✓ lets an admin through
-    ✓ forbids a regular user
-    ✓ rejects an unauthenticated request
-PASS tests/unit/auth.service.test.ts
-  AuthService.login
-    ✓ still runs a password comparison for unknown emails, so response time does not reveal which emails exist
-PASS tests/unit/shutdown.test.ts
-  graceful shutdown
-    ✓ stops taking requests, lets open ones finish, then closes the database and exits cleanly
-    ✓ ignores a second signal while already shutting down
-    ✓ gives up and exits with an error if open requests do not finish in time
-    ✓ still closes the database and exits with an error if the server fails to close
-    ✓ exits with an error if the database fails to disconnect
+    ✓ has no email service unless BREVO_API_KEY and EMAIL_FROM are both set
+    ✓ refuses to start with only half of the email settings
 PASS tests/unit/csv.test.ts
   toCsv
     ✓ writes a header row and one CRLF-terminated row per record
@@ -449,10 +455,17 @@ PASS tests/unit/noticeDate.test.ts
     ✓ reads like a date a person would write, in UTC
     ✓ uses a 24-hour clock with leading zeros
     ✓ does not depend on the server time zone
+PASS tests/unit/shutdown.test.ts
+  graceful shutdown
+    ✓ stops taking requests, lets open ones finish, then closes the database and exits cleanly
+    ✓ ignores a second signal while already shutting down
+    ✓ gives up and exits with an error if open requests do not finish in time
+    ✓ still closes the database and exits with an error if the server fails to close
+    ✓ exits with an error if the database fails to disconnect
  src                        |     100 |      100 |     100 |     100 |                   
   app.ts                    |     100 |      100 |     100 |     100 |                   
- src/config                 |     100 |    80.76 |     100 |     100 |                   
-  env.ts                    |     100 |    80.76 |     100 |     100 | 30-35,39,55,66    
+ src/config                 |     100 |    85.29 |     100 |     100 |                   
+  env.ts                    |     100 |    85.29 |     100 |     100 | 30-35,39,55,77    
  src/docs                   |     100 |      100 |     100 |     100 |                   
   openapi.ts                |     100 |      100 |     100 |     100 |                   
  src/errors                 |     100 |       50 |     100 |     100 |                   
@@ -490,7 +503,8 @@ PASS tests/unit/noticeDate.test.ts
   event.routes.ts           |     100 |      100 |     100 |     100 |                   
   event.schemas.ts          |     100 |    92.85 |     100 |     100 | 78                
   event.service.ts          |      98 |    90.47 |     100 |   97.59 | 98-99             
- src/modules/notifications  |    90.9 |      100 |   83.33 |    87.5 |                   
+ src/modules/notifications  |   91.42 |       75 |      80 |   96.55 |                   
+  email.ts                  |   91.66 |    66.66 |   77.77 |     100 | 33                
   noticeDate.ts             |     100 |      100 |     100 |     100 |                   
   notifier.ts               |   85.71 |      100 |      80 |   83.33 | 18                
  src/modules/promo          |   93.81 |     82.5 |   95.65 |   95.12 |                   
