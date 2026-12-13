@@ -26,6 +26,11 @@ Booking = { id: string, userId: string, eventId: string, tickets: number,
 Category input is case-insensitive ("concert" works). Event codes are trimmed and upper-cased, unique
 case-insensitively.
 
+## Health (public)
+- `GET /api/health` -> 200 `{ status: "ok" }`.
+- `GET /api/version` -> 200 `{ commit }`, the git commit Render built the running server from (`null` outside
+  Render). The deploy job polls it to confirm a merge is live.
+
 ## Auth (public)
 - `POST /api/auth/register` `{ name, email, password }` -> 201 `{ token, user }`.
   name 1-100 chars, valid email (lower-cased), password 8-72 chars with a letter and a digit.
