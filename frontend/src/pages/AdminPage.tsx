@@ -3,6 +3,7 @@ import { eventsApi } from '../api'
 import { errorMessage } from '../api/client'
 import { availabilityLabel } from '../components/EventCard'
 import { AddSeatsModal, EventFormModal } from '../components/EventFormModal'
+import { AttendeesModal } from '../components/AttendeesModal'
 import { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
@@ -21,6 +22,7 @@ export function AdminPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [seatsFor, setSeatsFor] = useState<EventItem | null>(null)
   const [deleting, setDeleting] = useState<EventItem | null>(null)
+  const [attendeesFor, setAttendeesFor] = useState<EventItem | null>(null)
   const [busy, setBusy] = useState(false)
   const toast = useToast()
 
@@ -136,6 +138,7 @@ export function AdminPage() {
                     <td className="whitespace-nowrap px-4 py-3"><Badge tone={label.tone} dot>{past ? 'Ended' : a === 'sold-out' ? 'Sold out' : e.seatsAvailable.toLocaleString()}</Badge></td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex gap-1">
+                        <button type="button" className="btn-ghost px-3" onClick={() => setAttendeesFor(e)} aria-label={`Attendees for ${e.name}`}>Attendees</button>
                         <button type="button" className="btn-ghost px-3" disabled={past} onClick={() => setSeatsFor(e)} aria-label={`Add seats to ${e.name}`}>+ Seats</button>
                         <button type="button" className="btn-ghost px-3" onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
                         <button type="button" className="btn-ghost px-3 text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setDeleting(e)} aria-label={`Delete ${e.name}`}>Delete</button>
@@ -153,6 +156,7 @@ export function AdminPage() {
         onSaved={(ev, created) => { upsert(ev); setFormOpen(false); toast.success(created ? `Created ${ev.name}.` : `Saved ${ev.name}.`) }} />
       <AddSeatsModal event={seatsFor} onClose={() => setSeatsFor(null)}
         onSaved={(ev) => { upsert(ev); setSeatsFor(null); toast.success(`${ev.name} now has ${ev.seatsAvailable.toLocaleString()} seats.`) }} />
+      <AttendeesModal event={attendeesFor} onClose={() => setAttendeesFor(null)} />
       <ConfirmDialog open={!!deleting} title="Delete this event?" busy={busy} confirmLabel="Delete event"
         body={deleting && <>This permanently removes <strong>{deleting.name}</strong> ({deleting.code}). Events with confirmed upcoming bookings can't be deleted.</>}
         onConfirm={confirmDelete} onClose={() => !busy && setDeleting(null)} />

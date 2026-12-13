@@ -7,7 +7,8 @@ CORS: origins from `CORS_ORIGIN` (comma separated), default `http://localhost:51
 Every error: `{ "error": string, "details"?: [{ "path": string, "message": string }] }`
 Status codes: 400 validation, 401 missing/invalid token or bad credentials, 403 not admin / not owner,
 404 not found, 409 conflict (duplicate email, duplicate event code, not enough seats, already cancelled,
-event already started), 429 rate limited (extras thread), 500 unexpected.
+event already started, per-person ticket cap, seat cap), 422 Idempotency-Key reused for a different request,
+429 rate limited, 500 unexpected.
 
 ## Types
 ```
@@ -29,6 +30,14 @@ case-insensitively.
   Everyone registers as USER; admins come from the seed (`ADMIN_EMAIL`/`ADMIN_PASSWORD`).
 - `POST /api/auth/login` `{ email, password }` -> 200 `{ token, user }`; 401 "Invalid email or password".
 - `GET /api/auth/me` -> 200 `{ user }` (protected).
+- `POST /api/auth/forgot-password` `{ email }` -> 202 `{ message }`, the same answer whether or not the account
+  exists. The reset link (`<APP_URL>/reset-password?token=...`, valid 30 minutes, single use) is written to the
+  server log until an email service is connected.
+- `POST /api/auth/reset-password` `{ token, password }` -> 200 `{ message }`; 400 "This reset link is invalid or has
+  expired". Signs out every existing session.
+- `POST /api/auth/change-password` (protected) `{ currentPassword, newPassword }` -> 200 `{ token, user }`.
+  400 if the current password is wrong or the new one is the same. Other sessions stop working.
+- Login, register and the three password routes share the strict auth rate limit.
 
 ## Events (protected; any logged-in user can read)
 - `GET /api/events` -> 200 `Event[]` upcoming only (dateTime > now), sorted by dateTime asc.
@@ -41,10 +50,22 @@ case-insensitively.
 - `PUT /api/events/:id` (admin) any subset of the create fields -> 200 `Event`. 409 on duplicate code.
 - `DELETE /api/events/:id` (admin) -> 204. 409 if it has confirmed bookings for an upcoming event.
 - `POST /api/events/:id/add-seats` (admin) `{ seats }` integer 1..100000 -> 200 `Event`.
+  409 if the event has started or the total would pass 1,000,000 seats.
 
 ## Bookings (protected)
 - `POST /api/events/:id/book` `{ tickets }` integer >= 1 (max 10 per booking) -> 201 `Booking`.
-  409 if not enough seats or event started. Seats decrement is atomic (conditional UPDATE in a transaction).
+  409 if not enough seats, event started, or the person would hold more than 10 confirmed tickets for the event.
+  Seats decrement is atomic (conditional UPDATE in a transaction).
+  Optional header `Idempotency-Key` (1-100 of letters, digits, `- _ . :`): a repeat with the same key returns the
+  original booking with 200 and `Idempotent-Replayed: true`; the same key with a different event or ticket count
+  is 422.
 - `GET /api/bookings/me` -> 200 `Booking[]` newest first, each with `event`.
 - `POST /api/bookings/:id/cancel` -> 200 `Booking` (status CANCELLED, seats returned).
   403 if not owner, 409 if already cancelled or event started, 404 if not found.
+- `GET /api/bookings/:id/calendar.ics` -> 200 `text/calendar` file for the booking (owner only; 403 / 404).
+
+## Admin (admin only)
+- `GET /api/admin/stats` -> 200 sales totals and per-event figures.
+- `GET /api/admin/events/:id/attendees` -> 200 `{ event, totalTickets, attendees: [{ bookingId, name, email,
+  tickets, bookedAt }] }` for confirmed bookings, oldest first. `?format=csv` returns `text/csv` with formula
+  injection neutralised. 404 if the event does not exist; 400 for another format.

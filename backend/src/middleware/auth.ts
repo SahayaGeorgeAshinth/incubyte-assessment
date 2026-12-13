@@ -18,7 +18,8 @@ export const authenticate = (db: PrismaClient, tokens: TokenService): RequestHan
     }
     const payload = tokens.verify(token);
     const user = await db.user.findUnique({ where: { id: payload.sub } });
-    if (!user) {
+    // A password change bumps tokenVersion, which signs out every older token.
+    if (!user || user.tokenVersion !== payload.ver) {
       throw new UnauthorizedError('Invalid or expired token');
     }
     req.user = toPublicUser(user);

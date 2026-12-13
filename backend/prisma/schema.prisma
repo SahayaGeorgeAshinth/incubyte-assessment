@@ -13,14 +13,30 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid())
+  id           String               @id @default(uuid())
   name         String
-  email        String   @unique
+  email        String               @unique
   passwordHash String
-  role         Role     @default(USER)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         Role                 @default(USER)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  /// Bumped on every password change; tokens carrying an older version are rejected.
+  tokenVersion Int                  @default(0)
   bookings     Booking[]
+  resetTokens  PasswordResetToken[]
+}
+
+/// A single-use password reset link. Only a SHA-256 hash of the secret is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 enum EventCategory {
@@ -54,19 +70,22 @@ enum BookingStatus {
 }
 
 model Booking {
-  id          String        @id @default(uuid())
-  userId      String
-  eventId     String
-  tickets     Int
+  id             String        @id @default(uuid())
+  userId         String
+  eventId        String
+  tickets        Int
   /// Ticket price captured at booking time, so later price changes never alter what was paid.
-  unitPrice   Decimal       @db.Decimal(10, 2)
-  totalPrice  Decimal       @db.Decimal(12, 2)
-  status      BookingStatus @default(CONFIRMED)
-  bookedAt    DateTime      @default(now())
-  cancelledAt DateTime?
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  unitPrice      Decimal       @db.Decimal(10, 2)
+  totalPrice     Decimal       @db.Decimal(12, 2)
+  status         BookingStatus @default(CONFIRMED)
+  bookedAt       DateTime      @default(now())
+  cancelledAt    DateTime?
+  /// Client-chosen key that makes retries of the same booking request safe (unique per user).
+  idempotencyKey String?
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event          Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, bookedAt])
   @@index([eventId, status])
 }

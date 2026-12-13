@@ -4,7 +4,8 @@ import { GuestOnly, RequireAdmin, RequireAuth } from './auth/guards'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/Toast'
 import { AdminPage } from './pages/AdminPage'
-import { LoginPage, RegisterPage } from './pages/AuthPages'
+import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/AuthPages'
+import { AccountPage } from './pages/AccountPage'
 import { StatsPage } from './pages/StatsPage'
 import { EventsPage } from './pages/EventsPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
@@ -16,11 +17,15 @@ export function AppRoutes() {
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
+      {/* Reachable signed in or out: the link arrives by email. */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<EventsPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/admin/stats" element={<StatsPage />} />

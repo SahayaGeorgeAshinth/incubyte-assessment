@@ -78,3 +78,17 @@ export interface AdminStats {
   }
   events: EventStats[]
 }
+
+export interface Attendee {
+  bookingId: string
+  name: string
+  email: string
+  tickets: number
+  bookedAt: string
+}
+
+export interface AttendeeList {
+  event: { id: string; code: string; name: string; dateTime: string }
+  totalTickets: number
+  attendees: Attendee[]
+}

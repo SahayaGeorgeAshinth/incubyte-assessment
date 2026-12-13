@@ -7,6 +7,7 @@ import { env } from './config/env';
 import { prisma } from './lib/prisma';
 import { adminRouter } from './modules/admin/admin.routes';
 import { StatsService } from './modules/admin/stats.service';
+import { AttendeesService } from './modules/admin/attendees.service';
 import { authenticate, requireRole } from './middleware/auth';
 import { staticSite } from './middleware/staticSite';
 import { RateLimitConfig, rateLimiter, securityHeaders } from './middleware/security';
@@ -15,6 +16,8 @@ import { authRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher, PasswordHasher } from './modules/auth/password';
 import { TokenService } from './modules/auth/token.service';
+import { LogResetNotifier, PasswordResetNotifier } from './modules/auth/passwordReset.notifier';
+import { PasswordResetService } from './modules/auth/passwordReset.service';
 import { bookingRouter, eventBookingRouter } from './modules/bookings/booking.routes';
 import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
@@ -25,6 +28,10 @@ export interface AppDependencies {
   hasher: PasswordHasher;
   tokens: TokenService;
   rateLimits: RateLimitConfig;
+  /** Delivers password reset links (logged until an email service is connected). */
+  resetNotifier: PasswordResetNotifier;
+  /** Public website URL that reset links point to. */
+  appUrl: string;
   /** Directory of a built SPA to serve alongside the API; omit to serve the API only. */
   staticDir?: string;
 }
@@ -39,6 +46,8 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     hasher: new BcryptPasswordHasher(),
     tokens: new TokenService(),
     rateLimits: env.rateLimits,
+    resetNotifier: new LogResetNotifier(),
+    appUrl: env.appUrl,
     staticDir: env.staticDir,
     ...overrides,
   };
@@ -52,7 +61,16 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   app.use(cors({ origin: env.corsOrigins }));
   app.use('/api', rateLimiter(deps.rateLimits.api));
   const authLimiter = rateLimiter(deps.rateLimits.auth);
-  app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
+  app.use(
+    [
+      '/api/auth/login',
+      '/api/auth/register',
+      '/api/auth/forgot-password',
+      '/api/auth/reset-password',
+      '/api/auth/change-password',
+    ],
+    authLimiter,
+  );
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/openapi.json', (_req, res) => {
@@ -67,7 +85,8 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
-  app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), requireAuth));
+  const resets = new PasswordResetService(deps.db, deps.hasher, deps.resetNotifier, deps.appUrl);
+  app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), resets, requireAuth));
   const bookings = new BookingService(deps.db);
   app.use(
     '/api/events',
@@ -76,7 +95,12 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     eventRouter(new EventService(deps.db), adminOnly),
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
-  app.use('/api/admin', requireAuth, adminOnly, adminRouter(new StatsService(deps.db)));
+  app.use(
+    '/api/admin',
+    requireAuth,
+    adminOnly,
+    adminRouter(new StatsService(deps.db), new AttendeesService(deps.db)),
+  );
 
   if (deps.staticDir) {
     app.use(staticSite(deps.staticDir));

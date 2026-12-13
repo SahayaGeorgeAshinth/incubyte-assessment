@@ -13,6 +13,8 @@ interface AuthState {
   login: (email: string, password: string) => Promise<User>
   register: (name: string, email: string, password: string) => Promise<User>
   logout: () => void
+  /** Changes the password; the server signs out other sessions and returns a fresh token for this one. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -91,6 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [accept],
   )
   const logout = useCallback(() => end(false), [end])
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      accept(await authApi.changePassword(currentPassword, newPassword))
+    },
+    [accept],
+  )
 
   const value = useMemo<AuthState>(
     () => ({
@@ -101,8 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      changePassword,
     }),
-    [session, sessionEnded, login, register, logout],
+    [session, sessionEnded, login, register, logout, changePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

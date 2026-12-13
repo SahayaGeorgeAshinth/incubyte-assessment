@@ -15,7 +15,7 @@ npm run dev                 # http://localhost:5173
 | --- | --- |
 | `npm run dev` | Dev server on port 5173 |
 | `npm test` | Vitest + Testing Library (108 tests) |
-| `npm run coverage` | Tests with V8 coverage (~91% lines) |
+| `npm run coverage` | Tests with V8 coverage (~94% lines) |
 | `npm run typecheck` | `tsc -b` |
 | `npm run build` | Type-check and production build to `dist/` |
 | `npm run lint` | oxlint |
@@ -25,16 +25,19 @@ npm run dev                 # http://localhost:5173
 - **Auth**: register and login with client-side validation that mirrors the server rules, password
   strength meter, show/hide password, JWT session with automatic logout at token expiry, logout on any
   401, logout synced across tabs, safe "return to where you were" redirect (no open redirects).
+  Forgot password and reset screens, and an Account page to change the password (other devices are signed out).
 - **Events dashboard**: debounced name search, venue, category, date range and price range filters,
   "include past events", sorting, shareable URLs (filters live in the query string), loading skeletons,
   empty and error states with retry.
 - **Booking**: quantity picker with +/- buttons capped at seats left and the 10-per-booking limit,
   live total, Book disabled (with reason) when sold out or already started, conflict (409) handling
-  that refreshes the list, double-submit protection.
+  that refreshes the list, double-submit protection, and an `Idempotency-Key` per request that is reused on
+  retry so a lost response can never book twice.
 - **My bookings**: Upcoming / Past / Cancelled tabs, confirm-before-cancel, Cancel disabled once the
-  event has started, booking reference and totals.
+  event has started, booking reference and totals, and "Add to calendar" (.ics download) for confirmed bookings.
 - **Admin** (role `ADMIN` only): event table with stats, create / edit (sends only changed fields) /
-  delete with confirmation, add seats, server field errors mapped onto the form (e.g. duplicate code).
+  delete with confirmation, add seats, server field errors mapped onto the form (e.g. duplicate code), and an
+  attendee list per event with CSV download.
 - **Accessibility and responsiveness**: labelled inputs with linked error messages, focus-trapped modals
   with Escape to close and an inert background, skip link, keyboard-friendly tabs, mobile menu and
   bottom-sheet dialogs.

@@ -88,8 +88,8 @@ export function EventFormModal({ open, event, onClose, onSaved }: Props) {
   return (
     <Modal open={open} title={event ? `Edit ${event.name}` : 'Create event'} onClose={onClose} busy={busy} size="lg">
       <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-        <Field id="ev-code" label="Event code" error={errors.code} hint="Unique, e.g. ROCK-2027. Saved in upper case.">
-          <input {...errProps('ev-code', errors.code)} className="input font-mono uppercase" value={v.code} maxLength={32} onChange={(e) => set('code')(e.target.value)} disabled={busy} />
+        <Field id="ev-code" label="Event code" error={errors.code} hint="Unique, 3-20 letters, digits or dashes, e.g. ROCK-2027.">
+          <input {...errProps('ev-code', errors.code)} className="input font-mono uppercase" value={v.code} maxLength={20} onChange={(e) => set('code')(e.target.value)} disabled={busy} />
         </Field>
         <Field id="ev-category" label="Category" error={errors.category}>
           <select {...errProps('ev-category', errors.category)} className="input" value={v.category} onChange={(e) => set('category')(e.target.value)} disabled={busy}>

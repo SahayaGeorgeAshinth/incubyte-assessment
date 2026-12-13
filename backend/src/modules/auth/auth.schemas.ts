@@ -7,6 +7,14 @@ const email = z
   .max(254, 'Email is too long')
   .pipe(z.email({ error: 'Email must be a valid email address' }));
 
+// bcrypt only uses the first 72 bytes, so longer passwords are rejected outright.
+const newPassword = z
+  .string({ error: 'Password is required' })
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password must be at most 72 characters')
+  .regex(/[A-Za-z]/, 'Password must contain at least one letter')
+  .regex(/\d/, 'Password must contain at least one digit');
+
 export const registerSchema = z.object({
   name: z
     .string({ error: 'Name is required' })
@@ -14,13 +22,7 @@ export const registerSchema = z.object({
     .min(1, 'Name is required')
     .max(100, 'Name must be at most 100 characters'),
   email,
-  // bcrypt only uses the first 72 bytes, so longer passwords are rejected outright.
-  password: z
-    .string({ error: 'Password is required' })
-    .min(8, 'Password must be at least 8 characters')
-    .max(72, 'Password must be at most 72 characters')
-    .regex(/[A-Za-z]/, 'Password must contain at least one letter')
-    .regex(/\d/, 'Password must contain at least one digit'),
+  password: newPassword,
 });
 
 export const loginSchema = z.object({
@@ -28,5 +30,21 @@ export const loginSchema = z.object({
   password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(200),
 });
 
+export const forgotPasswordSchema = z.object({ email });
+
+export const resetPasswordSchema = z.object({
+  token: z.string({ error: 'Token is required' }).min(1, 'Token is required').max(200),
+  password: newPassword,
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z
+    .string({ error: 'Current password is required' })
+    .min(1, 'Current password is required')
+    .max(200),
+  newPassword,
+});
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

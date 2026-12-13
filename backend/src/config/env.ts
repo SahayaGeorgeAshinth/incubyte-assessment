@@ -49,6 +49,12 @@ export const env = {
   get staticDir(): string | undefined {
     return process.env.STATIC_DIR || undefined;
   },
+  /** Public URL of the website, used to build links such as password resets. Render sets RENDER_EXTERNAL_URL. */
+  get appUrl(): string {
+    return (
+      process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || this.corsOrigins[0] || 'http://localhost:5173'
+    );
+  },
   get corsOrigins(): string[] {
     return (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
       .split(',')
