@@ -25,14 +25,27 @@ describe('forgot password', () => {
     mockApi({
       'POST /auth/forgot-password': ({ body }) => {
         sent = body
-        return { status: 202, body: { message: 'If an account exists for that email, we have sent a password reset link to it.' } }
+        return { status: 202, body: { message: 'If an account exists for that email, we have sent a password reset link to it.', emailDelivery: true } }
       },
     })
     renderApp('/forgot-password')
     await userEvent.type(screen.getByLabelText('Email'), ' Asha@Example.com ')
     await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }))
     expect(await screen.findByRole('status')).toHaveTextContent('If an account exists for that email')
+    expect(screen.getByRole('status')).toHaveTextContent('The link works once and expires in 30 minutes.')
     expect(sent).toEqual({ email: 'asha@example.com' })
+  })
+
+  it('does not promise a link when the site cannot send email', async () => {
+    const plain = "Email isn't switched on for this site yet, so no reset link will arrive. Please contact the event team to get back in."
+    mockApi({ 'POST /auth/forgot-password': { status: 202, body: { message: plain, emailDelivery: false } } })
+    renderApp('/forgot-password')
+    expect(screen.queryByText(/We'll send a link/)).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Email'), 'asha@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }))
+    const note = await screen.findByRole('status')
+    expect(note).toHaveTextContent(plain)
+    expect(note).not.toHaveTextContent('expires in 30 minutes')
   })
 })
 
