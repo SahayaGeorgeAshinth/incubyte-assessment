@@ -37,6 +37,8 @@ first load can take about a minute.
 - **Security**: bcrypt passwords, HS256-only JWTs, role re-checked on every request, Helmet headers (CSP, HSTS,
   nosniff, frame protection), per-IP rate limiting (strict on login, register and the password routes to slow brute force), body size
   limit, CHECK constraints in the database, constant-time login errors, non-root Docker image.
+- **Operations**: every response carries an `X-Request-Id` that also appears in the server's JSON error logs and in
+  500 responses, and the server shuts down gracefully on deploys so requests in progress finish.
 - **Interactive API docs** at `/api/docs`, generated from an OpenAPI 3 document that a test validates and keeps in
   sync with every route.
 - **Organiser cancellation, waitlists, promo codes, QR e-tickets with door check-in, Google Calendar links,
@@ -257,14 +259,14 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 316 tests, real Postgres
+cd backend && createdb booking_test && npm test        # 332 tests, real Postgres
 cd frontend && npm test                                 # 182 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 316 | 98.3% | 91.22% | 99.13% | 98.68% |
+| Backend | 332 | 98.08% | 90.06% | 99.17% | 98.53% |
 | Frontend | 182 | 90.29% | 84.14% | 90.02% | 93.96% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
@@ -317,6 +319,18 @@ docker-compose.yml
 
 Design notes for each side: [backend/README.md](backend/README.md#design) and
 [frontend/README.md](frontend/README.md#structure).
+
+## Design decisions and trade-offs
+
+The choices that shape the app are written up as short decision records in [docs/decisions](docs/decisions/README.md): preventing overbooking with one conditional update, idempotency keys, stateless JWTs with a token version, exact decimal money, and request IDs with graceful shutdown. Each one names the alternatives considered and what the choice costs.
+
+**What I'd do with more time**
+
+- Send password reset links and event notices through a real email provider; today they are written to the server log.
+- Move the session token from `localStorage` to an httpOnly cookie with CSRF protection, and add refresh tokens.
+- Add browser end-to-end tests (for example Playwright) to CI alongside the unit and integration suites.
+- Deliver notifications from a background job queue instead of in-process, so a slow mail server can never delay a request.
+- Add metrics and tracing (for example OpenTelemetry) on top of the request IDs.
 
 ## Development process
 
