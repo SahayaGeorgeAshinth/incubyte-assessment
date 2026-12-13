@@ -15,6 +15,7 @@ const isUniqueViolation = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
 export const EVENT_CANCELLED = 'Event has been cancelled';
+export const EVENT_STARTED_EDIT = 'Cannot edit an event that has already started';
 
 /** What an organiser cancellation did, for the admin who asked for it. */
 export interface EventCancellation {
@@ -76,17 +77,26 @@ export class EventService {
     return event;
   }
 
+  /**
+   * Once an event has started it is a record of what happened, like add-seats and
+   * cancel, so its seats, price and date can no longer change.
+   */
   async update(id: string, input: UpdateEventInput): Promise<Event> {
     const event = await this.getById(id);
     if (event.cancelledAt) throw new ConflictError(EVENT_CANCELLED);
+    if (event.dateTime.getTime() <= Date.now()) throw new ConflictError(EVENT_STARTED_EDIT);
     let updated: Event;
     try {
-      // cancelledAt in the where clause: an edit racing a cancellation can't revive the event.
-      updated = await this.db.event.update({ where: { id, cancelledAt: null }, data: input });
+      // Both conditions in the where clause: an edit racing a cancellation can't revive
+      // the event, and one landing just as doors open can't change a started event.
+      updated = await this.db.event.update({
+        where: { id, cancelledAt: null, dateTime: { gt: new Date() } },
+        data: input,
+      });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
-        await this.getById(id);
-        throw new ConflictError(EVENT_CANCELLED);
+        const current = await this.getById(id);
+        throw new ConflictError(current.cancelledAt ? EVENT_CANCELLED : EVENT_STARTED_EDIT);
       }
       throw this.translateUniqueCode(err, input.code);
     }

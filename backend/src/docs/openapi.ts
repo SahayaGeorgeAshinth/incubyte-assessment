@@ -520,7 +520,7 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
-          409: error('Event code already exists, or the event was cancelled'),
+          409: error('Event code already exists, or the event was cancelled or has already started'),
         },
       },
       delete: {

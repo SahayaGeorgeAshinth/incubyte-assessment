@@ -59,7 +59,8 @@ case-insensitively.
 - `GET /api/events/:id` -> 200 `Event` | 404.
 - `POST /api/events` (admin) `{ code, name, venue, category, dateTime, price, seatsAvailable }` -> 201 `Event`.
   dateTime must be in the future, price >= 0, seatsAvailable integer >= 0.
-- `PUT /api/events/:id` (admin) any subset of the create fields -> 200 `Event`. 409 on duplicate code.
+- `PUT /api/events/:id` (admin) any subset of the create fields -> 200 `Event`. 409 on duplicate code, or once the
+  event has started (a started event can no longer be edited).
 - `DELETE /api/events/:id` (admin) -> 204. 409 if it has confirmed bookings for an upcoming event.
 - `POST /api/events/:id/add-seats` (admin) `{ seats }` integer 1..100000 -> 200 `Event`.
   409 if the event has started or the total would pass 1,000,000 seats.
