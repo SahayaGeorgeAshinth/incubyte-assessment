@@ -607,6 +607,7 @@ export const openApiDocument = {
           ),
           401: R[401],
           404: R[404],
+          409: error('The event has started or was cancelled'),
         },
       },
     },
