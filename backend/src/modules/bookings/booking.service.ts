@@ -97,6 +97,14 @@ export class BookingService {
     });
   }
 
+  /** A single booking of the caller's; 404 if it does not exist, 403 if it is someone else's. */
+  async getOwned(userId: string, bookingId: string): Promise<BookingWithEvent> {
+    const booking = await this.db.booking.findUnique({ where: { id: bookingId }, include: { event: true } });
+    if (!booking) throw new NotFoundError('Booking not found');
+    if (booking.userId !== userId) throw new ForbiddenError('You can only view your own bookings');
+    return booking;
+  }
+
   cancel(userId: string, bookingId: string): Promise<BookingWithEvent> {
     return this.db.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: { event: true } });
