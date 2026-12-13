@@ -17,7 +17,8 @@ const isRealCalendarDay = (value: string) => {
   return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth;
 };
 
-const isValidDate = (value: string) => !Number.isNaN(Date.parse(value)) && isRealCalendarDay(value);
+/** A parseable date whose calendar day really exists. */
+export const isValidDate = (value: string) => !Number.isNaN(Date.parse(value)) && isRealCalendarDay(value);
 const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
 
 /** Accepts any casing ("concert", "Concert") and normalises to the enum value. */
