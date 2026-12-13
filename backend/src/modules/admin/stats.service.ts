@@ -57,7 +57,12 @@ export class StatsService {
         _sum: { tickets: true, totalPrice: true },
         _count: { _all: true },
       }),
-      this.db.waitlistEntry.groupBy({ by: ['eventId'], _count: { _all: true } }),
+      // A waitlist stops meaning anything once its event has started.
+      this.db.waitlistEntry.groupBy({
+        by: ['eventId'],
+        where: { event: { dateTime: { gt: now } } },
+        _count: { _all: true },
+      }),
     ]);
     const waitlistByEvent = new Map(waiting.map((w) => [w.eventId, w._count._all]));
 
