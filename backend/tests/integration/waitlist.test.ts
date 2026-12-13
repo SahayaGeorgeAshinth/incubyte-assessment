@@ -145,6 +145,16 @@ describe('GET /api/waitlist/me', () => {
     ]);
     expect((await mine(carol)).body).toEqual([]);
   });
+
+  it('leaves events that have already started off your list', async () => {
+    const { event } = await soldOut('Jazz Night');
+    await join(alice, event.id);
+    await testDb.event.update({ where: { id: event.id }, data: { dateTime: new Date(Date.now() - HOUR) } });
+
+    const res = await mine(alice);
+
+    expect(res.body).toEqual([]);
+  });
 });
 
 describe('when seats free up', () => {
