@@ -257,8 +257,11 @@ One-time setup:
 1. In the Render dashboard, open the `tickethive` service, then **Settings → Deploy Hook**, and copy the URL.
 2. In GitHub, open **Settings → Secrets and variables → Actions** and add it as the repository secret
    `RENDER_DEPLOY_HOOK_URL`.
-3. Optional: in Render **Settings → Auto-Deploy**, choose **Off** (or **After CI checks pass**) so Render does not
-   start a second deploy of its own.
+3. In Render **Settings → Auto-Deploy**, choose **Off** so Render does not start a second deploy of its own. Avoid
+   **After CI Checks Pass** here: the Claude GitHub App adds an empty check suite to every commit that stays
+   queued, so Render keeps waiting and never deploys.
+
+Until the secret is set, the deploy job passes with a notice and starts nothing.
 
 Without the secret the job skips the deploy with a notice instead of failing.
 
