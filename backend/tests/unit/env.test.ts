@@ -25,4 +25,12 @@ describe('env', () => {
     delete process.env.PORT;
     expect(env.port).toBe(4000);
   });
+
+  it('parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default', () => {
+    delete process.env.PROTECTED_ACCOUNTS;
+    expect(env.protectedAccounts).toEqual([]);
+
+    process.env.PROTECTED_ACCOUNTS = ' Admin@Example.com ,reviewer@example.com,';
+    expect(env.protectedAccounts).toEqual(['admin@example.com', 'reviewer@example.com']);
+  });
 });
