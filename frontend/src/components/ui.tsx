@@ -76,10 +76,6 @@ export function Field({ id, label, error, hint, children }: FieldProps) {
   )
 }
 
-/** aria props that link an input to its error message. */
-export function errProps(id: string, error?: string) {
-  return { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? `${id}-error` : undefined } as const
-}
 
 export type Tone = 'slate' | 'green' | 'amber' | 'rose' | 'indigo'
 const TONES: Record<Tone, { pill: string; dot: string }> = {
