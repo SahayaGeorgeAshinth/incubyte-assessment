@@ -78,6 +78,8 @@ case-insensitively.
 - `GET /api/waitlist/me` -> 200 `[{ eventId, position, joinedAt, event }]` for upcoming events.
 - When seats come back (a cancellation, added seats or an edit that raises seats), everyone waiting is notified in
   join order and the waitlist is cleared; seats go to whoever books first.
+- Notices (event cancelled, seats free) go through a `Notifier`. Until an email service is connected it is the
+  `LogNotifier`, which writes each notice to the server log instead of emailing it.
 
 ## Bookings (protected)
 - `POST /api/events/:id/book` `{ tickets, promoCode? }` integer >= 1 (max 10 per booking) -> 201 `Booking`.

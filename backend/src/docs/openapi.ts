@@ -565,7 +565,10 @@ export const openApiDocument = {
       post: {
         tags: ['Events'],
         summary:
-          'Cancel an upcoming event (admin): cancels its bookings, releases seats and tells guests and waitlist',
+          'Cancel an upcoming event (admin): cancels its bookings, releases seats and clears the waitlist',
+        description:
+          'Guests and people on the waitlist each get a notice. Until an email service is connected, notices are ' +
+          'written to the server log, not emailed.',
         requestBody: {
           required: false,
           content: json({
@@ -597,7 +600,10 @@ export const openApiDocument = {
       parameters: [idParam('Event')],
       post: {
         tags: ['Bookings'],
-        summary: 'Join the waitlist of a sold-out event; you are told when seats free up',
+        summary: 'Join the waitlist of a sold-out event',
+        description:
+          'When seats free up, everyone waiting is taken off the list and the seats go to whoever books first. ' +
+          'Each person gets a notice, which is written to the server log until an email service is connected.',
         responses: {
           200: {
             description: 'Already on the waitlist; your current place',
