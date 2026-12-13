@@ -15,6 +15,8 @@ export interface EventStats {
   revenue: number;
   confirmedBookings: number;
   cancelledBookings: number;
+  /** People on the waitlist for this event. */
+  waitlisted: number;
 }
 
 export interface StatsTotals {
@@ -25,6 +27,7 @@ export interface StatsTotals {
   revenue: number;
   confirmedBookings: number;
   cancelledBookings: number;
+  waitlisted: number;
   occupancyRate: number;
 }
 
@@ -47,14 +50,16 @@ export class StatsService {
   constructor(private readonly db: PrismaClient) {}
 
   async overview(now: Date = new Date()): Promise<AdminStats> {
-    const [events, grouped] = await Promise.all([
+    const [events, grouped, waiting] = await Promise.all([
       this.db.event.findMany({ orderBy: [{ dateTime: 'asc' }, { code: 'asc' }] }),
       this.db.booking.groupBy({
         by: ['eventId', 'status'],
         _sum: { tickets: true, totalPrice: true },
         _count: { _all: true },
       }),
+      this.db.waitlistEntry.groupBy({ by: ['eventId'], _count: { _all: true } }),
     ]);
+    const waitlistByEvent = new Map(waiting.map((w) => [w.eventId, w._count._all]));
 
     const key = (eventId: string, status: string) => `${eventId}:${status}`;
     const byKey = new Map(grouped.map((g) => [key(g.eventId, g.status), g]));
@@ -78,6 +83,7 @@ export class StatsService {
         revenue: (confirmed?._sum.totalPrice ?? new Prisma.Decimal(0)).toNumber(),
         confirmedBookings: confirmed?._count._all ?? 0,
         cancelledBookings: cancelled?._count._all ?? 0,
+        waitlisted: waitlistByEvent.get(event.id) ?? 0,
       };
     });
 
@@ -98,6 +104,7 @@ export class StatsService {
         revenue,
         confirmedBookings: sum((r) => r.confirmedBookings),
         cancelledBookings: sum((r) => r.cancelledBookings),
+        waitlisted: sum((r) => r.waitlisted),
         occupancyRate: occupancy(ticketsSold, ticketsSold + seatsAvailable),
       },
       events: rows,

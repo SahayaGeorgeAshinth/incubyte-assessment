@@ -24,6 +24,8 @@ import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
 import { EventService } from './modules/events/event.service';
 import { LogNotifier, Notifier } from './modules/notifications/notifier';
+import { eventWaitlistRouter, waitlistRouter } from './modules/waitlist/waitlist.routes';
+import { WaitlistService } from './modules/waitlist/waitlist.service';
 
 export interface AppDependencies {
   db: PrismaClient;
@@ -92,14 +94,17 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   });
   const resets = new PasswordResetService(deps.db, deps.hasher, deps.resetNotifier, deps.appUrl);
   app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), resets, requireAuth));
-  const bookings = new BookingService(deps.db);
+  const waitlist = new WaitlistService(deps.db, deps.notifier);
+  const bookings = new BookingService(deps.db, waitlist);
   app.use(
     '/api/events',
     requireAuth,
     eventBookingRouter(bookings),
-    eventRouter(new EventService(deps.db, deps.notifier), adminOnly),
+    eventWaitlistRouter(waitlist),
+    eventRouter(new EventService(deps.db, deps.notifier, waitlist), adminOnly),
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
+  app.use('/api/waitlist', requireAuth, waitlistRouter(waitlist));
   app.use(
     '/api/admin',
     requireAuth,

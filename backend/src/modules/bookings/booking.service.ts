@@ -7,6 +7,7 @@ import {
 } from '../../errors/HttpError';
 import { BookingWithEvent } from './booking.dto';
 import { MAX_TICKETS_PER_USER_PER_EVENT } from './booking.schemas';
+import { WaitlistService } from '../waitlist/waitlist.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -27,7 +28,10 @@ const isUniqueViolation = (err: unknown) =>
  * can never be cancelled (and its seats returned) twice.
  */
 export class BookingService {
-  constructor(private readonly db: PrismaClient) {}
+  constructor(
+    private readonly db: PrismaClient,
+    private readonly waitlist?: WaitlistService,
+  ) {}
 
   /**
    * Books tickets. With an idempotency key, a repeat of the same request returns the
@@ -77,6 +81,7 @@ export class BookingService {
       // here: the tickets counted below are final, and the price read is the one we charge.
       await this.assertWithinPersonalLimit(tx, userId, eventId, tickets);
       const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
+      await tx.waitlistEntry.deleteMany({ where: { userId, eventId } });
       return tx.booking.create({
         data: {
           userId,
@@ -107,7 +112,13 @@ export class BookingService {
     return booking;
   }
 
-  cancel(userId: string, bookingId: string): Promise<BookingWithEvent> {
+  async cancel(userId: string, bookingId: string): Promise<BookingWithEvent> {
+    const cancelled = await this.cancelAndReturnSeats(userId, bookingId);
+    await this.waitlist?.seatsFreed(cancelled.eventId);
+    return cancelled;
+  }
+
+  private cancelAndReturnSeats(userId: string, bookingId: string): Promise<BookingWithEvent> {
     return this.db.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: { event: true } });
       if (!booking) throw new NotFoundError('Booking not found');
