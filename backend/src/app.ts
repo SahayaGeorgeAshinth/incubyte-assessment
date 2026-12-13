@@ -8,6 +8,7 @@ import { prisma } from './lib/prisma';
 import { adminRouter } from './modules/admin/admin.routes';
 import { StatsService } from './modules/admin/stats.service';
 import { authenticate, requireRole } from './middleware/auth';
+import { staticSite } from './middleware/staticSite';
 import { RateLimitConfig, rateLimiter, securityHeaders } from './middleware/security';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
@@ -24,6 +25,8 @@ export interface AppDependencies {
   hasher: PasswordHasher;
   tokens: TokenService;
   rateLimits: RateLimitConfig;
+  /** Directory of a built SPA to serve alongside the API; omit to serve the API only. */
+  staticDir?: string;
 }
 
 /**
@@ -36,6 +39,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     hasher: new BcryptPasswordHasher(),
     tokens: new TokenService(),
     rateLimits: env.rateLimits,
+    staticDir: env.staticDir,
     ...overrides,
   };
   const requireAuth = authenticate(deps.db, deps.tokens);
@@ -73,6 +77,10 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
   app.use('/api/admin', requireAuth, adminOnly, adminRouter(new StatsService(deps.db)));
+
+  if (deps.staticDir) {
+    app.use(staticSite(deps.staticDir));
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
