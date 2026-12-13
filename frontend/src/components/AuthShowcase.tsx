@@ -1,3 +1,4 @@
+import QRCode from 'qrcode'
 import { IconCheck } from './icons'
 
 /*
@@ -7,40 +8,25 @@ import { IconCheck } from './icons'
  * image requests, stays sharp at any size and works offline.
  */
 
-const QR_SIZE = 21
-
-function isFinder(x: number, y: number): boolean {
-  const inBox = (bx: number, by: number) => x >= bx && x < bx + 7 && y >= by && y < by + 7
-  return inBox(0, 0) || inBox(QR_SIZE - 7, 0) || inBox(0, QR_SIZE - 7)
-}
-
-function finderCell(x: number, y: number): boolean {
-  const lx = x >= QR_SIZE - 7 ? x - (QR_SIZE - 7) : x
-  const ly = y >= QR_SIZE - 7 ? y - (QR_SIZE - 7) : y
-  const ring = lx === 0 || lx === 6 || ly === 0 || ly === 6
-  const core = lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4
-  return ring || core
-}
-
-/** A fixed, made-up pattern: it looks like a QR code but encodes nothing. */
-const QR_CELLS: ReadonlyArray<readonly [number, number]> = (() => {
-  const cells: Array<[number, number]> = []
-  for (let y = 0; y < QR_SIZE; y++) {
-    for (let x = 0; x < QR_SIZE; x++) {
-      if (isFinder(x, y)) {
-        if (finderCell(x, y)) cells.push([x, y])
-      } else if (((x * 7 + y * 13 + x * y) % 5) < 2) {
-        cells.push([x, y])
-      }
-    }
-  }
-  return cells
-})()
-
+/**
+ * A real QR code for this site's own home page, so a curious visitor who
+ * scans the sample ticket lands on TicketHive instead of an error.
+ * Falls back to nothing if the code can't be made (it is only decoration).
+ */
 function SampleQr() {
+  let modules: { size: number; data: ArrayLike<number> } | null = null
+  try {
+    modules = QRCode.create(`${window.location.origin}/`, { errorCorrectionLevel: 'M' }).modules
+  } catch {
+    modules = null
+  }
+  if (!modules) return <div className="size-20 shrink-0 rounded-md bg-slate-100" />
+  const { size, data } = modules
+  const cells: Array<[number, number]> = []
+  for (let i = 0; i < size * size; i++) if (data[i]) cells.push([i % size, Math.floor(i / size)])
   return (
-    <svg viewBox={`-1 -1 ${QR_SIZE + 2} ${QR_SIZE + 2}`} className="size-20 shrink-0 rounded-md bg-white" shapeRendering="crispEdges">
-      {QR_CELLS.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} className="fill-slate-900" />)}
+    <svg data-showcase="qr" viewBox={`-2 -2 ${size + 4} ${size + 4}`} className="size-20 shrink-0 rounded-md bg-white" shapeRendering="crispEdges">
+      {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} className="fill-slate-900" />)}
     </svg>
   )
 }
@@ -95,7 +81,7 @@ export function AuthShowcase() {
               <span className="grid size-5 place-items-center rounded-full bg-emerald-100"><IconCheck size={12} /></span>
               Checked in at the door
             </div>
-            <div className="absolute -bottom-6 -left-10 rounded-xl bg-slate-900/80 px-3 py-2 text-xs shadow-lg ring-1 ring-white/10 backdrop-blur">
+            <div className="absolute -bottom-12 -left-16 rounded-xl bg-slate-900/80 px-3 py-2 text-xs shadow-lg ring-1 ring-white/10 backdrop-blur">
               <p className="text-slate-300">Seats left</p>
               <p className="mt-0.5 font-semibold">48 of 300</p>
             </div>
