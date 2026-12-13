@@ -204,6 +204,6 @@ function cancellationNotice(
   return {
     to: { name: person.name, email: person.email },
     subject: `${event.name} has been cancelled`,
-    body: `The organiser cancelled ${event.name} (${event.code}) on ${event.dateTime.toISOString()}.${reason} ${outcome}`,
+    body: `The organiser cancelled ${event.name} (${event.code}), which was due on ${event.dateTime.toISOString()}.${reason} ${outcome}`,
   };
 }
