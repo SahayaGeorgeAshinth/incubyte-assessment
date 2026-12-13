@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { availability, canBook, canCancel, hasStarted, maxTicketsFor, totalFor, validateTickets } from './events'
+import {
+  availability,
+  canBook,
+  canCancel,
+  changedFields,
+  groupBookings,
+  hasStarted,
+  maxTicketsFor,
+  totalFor,
+  validateTickets,
+} from './events'
 import { DAY, makeBooking, makeEvent } from '../test/utils'
 
 const now = Date.parse('2027-01-01T12:00:00Z')
@@ -73,5 +83,44 @@ describe('cancellation and totals', () => {
     expect(totalFor(0.1, 3)).toBe(0.3)
     expect(totalFor(19.99, 3)).toBe(59.97)
     expect(totalFor(0, 5)).toBe(0)
+  })
+})
+
+describe('groupBookings', () => {
+  it('splits bookings into upcoming (soonest first), past and cancelled', () => {
+    const later = makeBooking({ event: makeEvent({ dateTime: new Date(now + 3 * DAY).toISOString() }) })
+    const sooner = makeBooking({ event: makeEvent({ dateTime: new Date(now + DAY).toISOString() }) })
+    const past = makeBooking({ event: makeEvent({ dateTime: new Date(now - DAY).toISOString() }) })
+    const cancelled = makeBooking({ status: 'CANCELLED', event: makeEvent({ dateTime: new Date(now + 2 * DAY).toISOString() }) })
+
+    const groups = groupBookings([later, past, cancelled, sooner], now)
+
+    expect(groups.upcoming).toEqual([sooner, later])
+    expect(groups.past).toEqual([past])
+    expect(groups.cancelled).toEqual([cancelled])
+  })
+})
+
+describe('changedFields', () => {
+  it('returns only the fields the admin changed', () => {
+    const original = makeEvent({ name: 'Jazz', price: 500, seatsAvailable: 100 })
+    const next = {
+      code: original.code,
+      name: 'Jazz Night',
+      venue: original.venue,
+      category: original.category,
+      dateTime: original.dateTime,
+      price: 600,
+      seatsAvailable: 100,
+    }
+
+    expect(changedFields(original, next)).toEqual({ name: 'Jazz Night', price: 600 })
+  })
+
+  it('ignores a date that only differs below the minute the form can show', () => {
+    const original = makeEvent({ dateTime: '2027-03-01T10:00:00.000Z' })
+    const next = { ...original, dateTime: '2027-03-01T10:00:30.000Z' }
+
+    expect(changedFields(original, next)).toEqual({})
   })
 })
