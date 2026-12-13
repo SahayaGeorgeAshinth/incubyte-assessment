@@ -6,6 +6,12 @@ export const authApi = {
     request<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } }),
   register: (name: string, email: string, password: string) =>
     request<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } }),
+  forgotPassword: (email: string) =>
+    request<{ message: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (token: string, password: string) =>
+    request<{ message: string }>('/auth/reset-password', { method: 'POST', body: { token, password } }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<AuthResponse>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
   me: (signal?: AbortSignal) => request<{ user: User }>('/auth/me', { signal }),
 }
 

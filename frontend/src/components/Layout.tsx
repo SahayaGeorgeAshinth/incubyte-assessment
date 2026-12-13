@@ -27,6 +27,7 @@ export function Layout() {
       <NavLink to="/bookings" className={linkClass} onClick={() => setOpen(false)}>My bookings</NavLink>
       {isAdmin && <NavLink to="/admin" end className={linkClass} onClick={() => setOpen(false)}>Admin</NavLink>}
       {isAdmin && <NavLink to="/admin/stats" className={linkClass} onClick={() => setOpen(false)}>Sales</NavLink>}
+      <NavLink to="/account" className={linkClass} onClick={() => setOpen(false)}>Account</NavLink>
     </>
   )
 
