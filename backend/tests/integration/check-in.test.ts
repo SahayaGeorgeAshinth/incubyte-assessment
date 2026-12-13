@@ -264,6 +264,34 @@ describe('DELETE /api/admin/events/:id/check-in/:bookingId', () => {
     expect((await undo(admin, event.id, 'not-a-uuid')).status).toBe(404);
   });
 
+  it('returns 404 for an unknown event', async () => {
+    const res = await undo(
+      admin,
+      '00000000-0000-4000-8000-000000000000',
+      '00000000-0000-4000-8000-000000000001',
+    );
+
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('Event not found');
+  });
+
+  it('counts nothing for an event whose only booking was cancelled', async () => {
+    const event = await insertEvent();
+    const booking = await insertBooking({
+      userId: alice.id,
+      eventId: event.id,
+      tickets: 2,
+      unitPrice: 10,
+      status: 'CANCELLED',
+    });
+
+    const res = await undo(admin, event.id, booking.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.totals).toEqual({ checkedInTickets: 0, totalTickets: 0 });
+    expect((await testDb.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('CANCELLED');
+  });
+
   it('is for admins only', async () => {
     const event = await insertEvent();
     const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
@@ -286,6 +314,35 @@ describe('check-in and the rest of the app', () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('Cannot cancel a booking that has been checked in');
     expect((await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable).toBe(5);
+  });
+
+  it('lets a cancel and a scan that arrive together never both succeed', async () => {
+    const event = await insertEvent({ seatsAvailable: 50 });
+    for (let round = 0; round < 8; round++) {
+      const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
+      const before = (await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable;
+
+      const [cancelRes, scanRes] = await Promise.all([
+        request(app)
+          .post(`/api/bookings/${booking.id}/cancel`)
+          .set(...bearer(alice.token)),
+        checkIn(admin, event.id, { code: booking.id }),
+      ]);
+
+      const after = await testDb.booking.findUniqueOrThrow({ where: { id: booking.id } });
+      const seats = (await testDb.event.findUniqueOrThrow({ where: { id: event.id } })).seatsAvailable;
+      if (cancelRes.status === 200) {
+        expect(scanRes.status).toBe(409);
+        expect(after).toMatchObject({ status: 'CANCELLED', checkedInAt: null });
+        expect(seats).toBe(before + 1);
+      } else {
+        expect(cancelRes.body.error).toBe('Cannot cancel a booking that has been checked in');
+        expect(scanRes.body.result).toBe('CHECKED_IN');
+        expect(after.status).toBe('CONFIRMED');
+        expect(after.checkedInAt).not.toBeNull();
+        expect(seats).toBe(before);
+      }
+    }
   });
 
   it('shows the check-in time on the guest’s own booking', async () => {

@@ -46,8 +46,8 @@ export function adminRouter(
   router.post(
     '/events/:id/check-in',
     asyncHandler(async (req, res) => {
-      const body: unknown = req.body;
-      const code = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
+      // express.json always leaves an object here; the service validates the code itself.
+      const { code } = req.body as { code?: unknown };
       res.json(await checkIns.checkIn(req.params.id, code));
     }),
   );
