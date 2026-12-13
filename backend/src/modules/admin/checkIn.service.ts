@@ -8,14 +8,18 @@ export const CHECK_IN_CLOSES_AFTER_MS = 24 * 60 * 60 * 1000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHORT_REF = /^[0-9a-f]{8}$/;
-const MAX_CODE_LENGTH = 100;
+/** What a ticket QR holds: a link to the door page, on whichever address the app runs. */
+const TICKET_LINK =
+  /^https?:\/\/[^/?#\s@]+\/check-in\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/;
+const MAX_CODE_LENGTH = 200;
 const NO_MATCH = 'No booking for this event matches that ticket';
 
 export type TicketCode = { kind: 'id'; id: string } | { kind: 'ref'; ref: string };
 
 /**
- * Reads what a scanner or a person typed: the QR text, the bare booking id, or the
- * 8-character reference shown on the ticket. Letter case and surrounding spaces are ignored.
+ * Reads what a scanner or a person typed: the QR link, the older TICKETHIVE: text, the bare
+ * booking id, or the 8-character reference shown on the ticket. Letter case and surrounding
+ * spaces are ignored. Only the booking id is taken from a link, so its host never matters.
  */
 export function parseTicketCode(raw: unknown): TicketCode {
   if (typeof raw !== 'string' || raw.trim() === '') throw new BadRequestError('Enter or scan a ticket code');
@@ -23,9 +27,32 @@ export function parseTicketCode(raw: unknown): TicketCode {
   if (code.length > MAX_CODE_LENGTH) throw new BadRequestError('This is not a TicketHive ticket');
   const prefix = TICKET_CODE_PREFIX.toLowerCase();
   if (code.startsWith(prefix)) code = code.slice(prefix.length).trim();
+  const link = TICKET_LINK.exec(code);
+  if (link) return { kind: 'id', id: link[1] };
   if (UUID.test(code)) return { kind: 'id', id: code };
   if (SHORT_REF.test(code)) return { kind: 'ref', ref: code };
   throw new BadRequestError('This is not a TicketHive ticket');
+}
+
+/** One ticket as door staff see it after opening its link, before they check it in. */
+export interface TicketLookup {
+  ticket: {
+    bookingId: string;
+    ref: string;
+    name: string;
+    email: string;
+    tickets: number;
+    status: 'CONFIRMED' | 'CANCELLED';
+    checkedInAt: string | null;
+  };
+  event: {
+    id: string;
+    code: string;
+    name: string;
+    venue: string;
+    dateTime: string;
+    cancelledAt: string | null;
+  };
 }
 
 export type CheckInResult = 'CHECKED_IN' | 'ALREADY_CHECKED_IN' | 'NOT_CHECKED_IN';
@@ -68,6 +95,38 @@ export class CheckInService {
       throw new ConflictError('This booking was cancelled');
     }
     return this.respond(updated.count === 1 ? 'CHECKED_IN' : 'ALREADY_CHECKED_IN', eventId, bookingId);
+  }
+
+  /** Shows one ticket and its event. Reads only: opening a link never checks anyone in. */
+  async lookup(bookingId: string): Promise<TicketLookup> {
+    const id = bookingId.trim().toLowerCase();
+    const booking = UUID.test(id)
+      ? await this.db.booking.findUnique({
+          where: { id },
+          include: { event: true, user: { select: { name: true, email: true } } },
+        })
+      : null;
+    if (!booking) throw new NotFoundError('No booking matches this ticket');
+    const { event } = booking;
+    return {
+      ticket: {
+        bookingId: booking.id,
+        ref: booking.id.slice(0, 8).toUpperCase(),
+        name: booking.user.name,
+        email: booking.user.email,
+        tickets: booking.tickets,
+        status: booking.status,
+        checkedInAt: booking.checkedInAt ? booking.checkedInAt.toISOString() : null,
+      },
+      event: {
+        id: event.id,
+        code: event.code,
+        name: event.name,
+        venue: event.venue,
+        dateTime: event.dateTime.toISOString(),
+        cancelledAt: event.cancelledAt ? event.cancelledAt.toISOString() : null,
+      },
+    };
   }
 
   /** Reverses a mistaken check-in. Harmless if the ticket was never checked in. */

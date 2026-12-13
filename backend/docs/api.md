@@ -100,11 +100,16 @@ case-insensitively.
   injection neutralised. 404 if the event does not exist; 400 for another format. Each attendee also has
   `checkedInAt`, the list has `checkedInTickets`, and the CSV ends with a "Checked in at" column.
 - `POST /api/admin/events/:id/check-in` with `{ "code": "..." }` -> 200 `{ result, ticket: { bookingId, ref, name,
-  email, tickets, checkedInAt }, totals: { checkedInTickets, totalTickets } }`. `code` is the QR text
-  (`TICKETHIVE:<booking id>`), the bare booking id or the 8-character reference, in any letter case. `result` is
+  email, tickets, checkedInAt }, totals: { checkedInTickets, totalTickets } }`. `code` is the QR link
+  (`https://<site>/check-in/<booking id>`, any host; only the booking id is read, and a query or extra path is
+  refused), the older QR text (`TICKETHIVE:<booking id>`), the bare booking id or the 8-character reference, in
+  any letter case. `result` is
   `CHECKED_IN`, or `ALREADY_CHECKED_IN` with the first check-in time. 400 for an empty code or one that isn't a
   TicketHive ticket; 404 for an unknown event or no matching booking for this event; 409 for a cancelled booking,
   a ticket for another event, a reference shared by two bookings, or more than 24 hours after the start.
+- `GET /api/admin/tickets/:bookingId` -> 200 `{ ticket: { bookingId, ref, name, email, tickets, status,
+  checkedInAt }, event: { id, code, name, venue, dateTime, cancelledAt } }`. What door staff see after opening a
+  ticket link; it only reads, so opening a link never checks anyone in. 404 if no booking matches.
 - `DELETE /api/admin/events/:id/check-in/:bookingId` -> 200, same shape with `result: "NOT_CHECKED_IN"`; undoes a
   mistaken check-in. 404 if the booking is not for this event.
 - `GET /api/admin/promo-codes` -> 200 `PromoCode[]` newest first: `{ id, code, percentOff, eventId, eventName,

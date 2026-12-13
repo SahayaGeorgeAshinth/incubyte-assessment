@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { bookingRef } from '../lib/calendar'
 import { formatDateTime } from '../lib/format'
-import { ticketCode, ticketQrDataUrl } from '../lib/ticket'
+import { ticketLink, ticketQrDataUrl } from '../lib/ticket'
 import type { Booking } from '../types'
 import { Modal } from './Modal'
 import { Badge, Spinner } from './ui'
@@ -20,7 +20,7 @@ function TicketDialog({ booking, onClose }: { booking: Booking; onClose: () => v
 
   useEffect(() => {
     let live = true
-    ticketQrDataUrl(ticketCode(booking))
+    ticketQrDataUrl(ticketLink(booking))
       .then((url) => { if (live) setQr(url) })
       .catch(() => { if (live) setFailed(true) })
     return () => { live = false }

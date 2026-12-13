@@ -52,6 +52,13 @@ export function adminRouter(
     }),
   );
 
+  router.get(
+    '/tickets/:bookingId',
+    asyncHandler(async (req, res) => {
+      res.set('Cache-Control', 'no-store').json(await checkIns.lookup(req.params.bookingId));
+    }),
+  );
+
   router.delete(
     '/events/:id/check-in/:bookingId',
     asyncHandler(async (req, res) => {

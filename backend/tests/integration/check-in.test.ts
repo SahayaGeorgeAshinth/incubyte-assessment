@@ -64,6 +64,42 @@ describe('POST /api/admin/events/:id/check-in', () => {
     expect(res.body.result).toBe('CHECKED_IN');
   });
 
+  it('accepts the ticket link that the QR code holds, from any TicketHive address', async () => {
+    const event = await insertEvent();
+    const one = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
+    const two = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 2, unitPrice: 10 });
+
+    const live = await checkIn(admin, event.id, {
+      code: `https://tickethive.example.com/check-in/${one.id}`,
+    });
+    const local = await checkIn(admin, event.id, {
+      code: ` HTTP://localhost:5173/check-in/${two.id.toUpperCase()}/ `,
+    });
+
+    expect(live.status).toBe(200);
+    expect(live.body.result).toBe('CHECKED_IN');
+    expect(local.status).toBe(200);
+    expect(local.body.ticket.bookingId).toBe(two.id);
+  });
+
+  it('refuses a link that is not a TicketHive ticket link', async () => {
+    const event = await insertEvent();
+    const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
+
+    for (const code of [
+      `https://pay.example.com/refund/${booking.id}`,
+      `https://example.com/check-in/${booking.id}?next=/admin`,
+      `https://example.com/check-in/${booking.id}/extra`,
+      `ftp://example.com/check-in/${booking.id}`,
+      `https://example.com/check-in/not-a-booking`,
+    ]) {
+      const res = await checkIn(admin, event.id, { code });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('This is not a TicketHive ticket');
+    }
+    expect(await checkedInAt(booking.id)).toBeNull();
+  });
+
   it('accepts the 8-character reference printed on the ticket', async () => {
     const event = await insertEvent();
     const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
@@ -226,6 +262,74 @@ describe('POST /api/admin/events/:id/check-in', () => {
     expect((await checkIn(alice, event.id, { code: booking.id })).status).toBe(403);
     expect((await checkIn(null, event.id, { code: booking.id })).status).toBe(401);
     expect(await checkedInAt(booking.id)).toBeNull();
+  });
+});
+
+describe('GET /api/admin/tickets/:bookingId', () => {
+  const look = (user: TestUser | null, bookingId: string) => {
+    const req = request(app).get(`/api/admin/tickets/${bookingId}`);
+    return user ? req.set(...bearer(user.token)) : req;
+  };
+
+  it('shows door staff whose ticket it is and which event it is for, without checking it in', async () => {
+    const event = await insertEvent({ name: 'Rock Night', code: 'ROCK-1', venue: 'Arena' });
+    const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 3, unitPrice: 10 });
+
+    const res = await look(admin, booking.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      ticket: {
+        bookingId: booking.id,
+        ref: booking.id.slice(0, 8).toUpperCase(),
+        name: 'Alice Smith',
+        email: 'alice@example.com',
+        tickets: 3,
+        status: 'CONFIRMED',
+        checkedInAt: null,
+      },
+      event: {
+        id: event.id,
+        code: 'ROCK-1',
+        name: 'Rock Night',
+        venue: 'Arena',
+        dateTime: event.dateTime.toISOString(),
+        cancelledAt: null,
+      },
+    });
+    expect(await checkedInAt(booking.id)).toBeNull();
+  });
+
+  it('shows a cancelled booking and an earlier check-in as they are', async () => {
+    const event = await insertEvent();
+    const cancelled = await insertBooking({
+      userId: alice.id,
+      eventId: event.id,
+      tickets: 1,
+      unitPrice: 10,
+      status: 'CANCELLED',
+    });
+    const used = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
+    await checkIn(admin, event.id, { code: used.id });
+
+    expect((await look(admin, cancelled.id)).body.ticket.status).toBe('CANCELLED');
+    expect((await look(admin, used.id)).body.ticket.checkedInAt).toEqual(expect.any(String));
+  });
+
+  it('returns 404 when no booking matches, including for text that is not a booking id', async () => {
+    for (const id of ['00000000-0000-4000-8000-000000000000', 'not-a-booking']) {
+      const res = await look(admin, id);
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('No booking matches this ticket');
+    }
+  });
+
+  it('is for admins only', async () => {
+    const event = await insertEvent();
+    const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
+
+    expect((await look(alice, booking.id)).status).toBe(403);
+    expect((await look(null, booking.id)).status).toBe(401);
   });
 });
 

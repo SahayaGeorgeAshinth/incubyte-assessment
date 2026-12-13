@@ -14,7 +14,7 @@ npm run dev                 # http://localhost:5173
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on port 5173 |
-| `npm test` | Vitest + Testing Library (190 tests) |
+| `npm test` | Vitest + Testing Library (200 tests) |
 | `npm run coverage` | Tests with V8 coverage (~94% lines) |
 | `npm run typecheck` | `tsc -b` |
 | `npm run build` | Type-check and production build to `dist/` |
@@ -39,7 +39,9 @@ npm run dev                 # http://localhost:5173
 - **Admin** (role `ADMIN` only): event table with stats, create / edit (sends only changed fields) /
   delete with confirmation, add seats, server field errors mapped onto the form (e.g. duplicate code), and an
   attendee list per event with CSV download and who has arrived, and a door check-in screen per event that works
-  with keyboard-style QR scanners, shows a running count and can undo a mistaken check-in.
+  with keyboard-style QR scanners, shows a running count and can undo a mistaken check-in. The ticket QR holds a
+  link, so an admin's phone camera opens `/check-in/:bookingId` with the guest, seats and event and one
+  "Check in" button.
 - **Accessibility and responsiveness**: labelled inputs with linked error messages, focus-trapped modals
   with Escape to close and an inert background, skip link, keyboard-friendly tabs, mobile menu and
   bottom-sheet dialogs.

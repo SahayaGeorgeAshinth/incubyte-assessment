@@ -115,6 +115,12 @@ export interface CheckInResponse {
   totals: { checkedInTickets: number; totalTickets: number }
 }
 
+/** GET /admin/tickets/:bookingId: one ticket as door staff see it after opening its link. */
+export interface TicketLookup {
+  ticket: { bookingId: string; ref: string; name: string; email: string; tickets: number; status: BookingStatus; checkedInAt: string | null }
+  event: { id: string; code: string; name: string; venue: string; dateTime: string; cancelledAt: string | null }
+}
+
 /** A place on a sold-out event's waitlist. Position 1 is next in line. */
 export interface WaitlistPlace { eventId: string; position: number; joinedAt: string }
 export interface WaitlistEntry extends WaitlistPlace { event: EventItem }
