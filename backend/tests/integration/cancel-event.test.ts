@@ -83,6 +83,9 @@ describe('POST /api/events/:id/cancel', () => {
       subject: 'Rain Fest has been cancelled',
     });
     expect(notifier.sent[0].body).toContain('Storm warning');
+    expect(notifier.sent[0].body).toContain(
+      `The organiser cancelled Rain Fest (${event.code}), which was due on ${event.dateTime.toISOString()}.`,
+    );
   });
 
   it('works without a reason, and treats a blank reason as none', async () => {
