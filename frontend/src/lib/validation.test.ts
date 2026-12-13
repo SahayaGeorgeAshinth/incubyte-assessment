@@ -15,6 +15,8 @@ describe('auth validation', () => {
     expect(validatePassword('abcdefgh')).toMatch(/letter and one number/)
     expect(validatePassword('12345678')).toMatch(/letter and one number/)
     expect(validatePassword('a1'.repeat(37))).toMatch(/at most 72/)
+    // 42 characters but 82 bytes; the server's hashing only reads 72 bytes.
+    expect(validatePassword('a1' + 'é'.repeat(40))).toMatch(/too long/)
     expect(validatePassword('password1')).toBeUndefined()
   })
   it('checks register fields and the confirmation', () => {
