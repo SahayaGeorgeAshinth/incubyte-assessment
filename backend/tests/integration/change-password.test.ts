@@ -77,3 +77,30 @@ describe('POST /api/auth/change-password', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('POST /api/auth/change-password for protected demo accounts', () => {
+  const original = process.env.PROTECTED_ACCOUNTS;
+  afterEach(() => {
+    if (original === undefined) delete process.env.PROTECTED_ACCOUNTS;
+    else process.env.PROTECTED_ACCOUNTS = original;
+  });
+
+  it('refuses with 403 for an account listed in PROTECTED_ACCOUNTS and keeps the old password', async () => {
+    process.env.PROTECTED_ACCOUNTS = ' reviewer@example.com , ALICE@example.com ';
+
+    const res = await change(alice.token, { currentPassword: 'OldPassword1', newPassword: 'NewPassword2' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe("This demo account's password can't be changed");
+    expect((await login('OldPassword1')).status).toBe(200);
+    expect((await me(alice.token)).status).toBe(200);
+  });
+
+  it('still lets accounts that are not listed change their password', async () => {
+    process.env.PROTECTED_ACCOUNTS = 'reviewer@example.com';
+
+    const res = await change(alice.token, { currentPassword: 'OldPassword1', newPassword: 'NewPassword2' });
+
+    expect(res.status).toBe(200);
+  });
+});
