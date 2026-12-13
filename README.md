@@ -107,7 +107,7 @@ Errors are always `{ "error": "message", "details"?: [{ "path", "message" }] }` 
 ```
 backend/      Express API: modules/<feature>/{schemas,routes,service,dto}, Prisma schema and migrations, tests
 frontend/     React SPA: api client, auth, pages, pure business rules in lib/, tests
-docs/         README screenshots
+docs/         README screenshots and the prompting playbook
 .github/      CI workflow
 prompts/      Exported AI chat history (see My AI Usage)
 docker-compose.yml
@@ -133,7 +133,7 @@ frontend features (the sales dashboard) follow red/green.
 
 ## My AI Usage
 
-**Tools:** I used only Claude Code (Anthropic's Claude) for development. Every commit it helped with carries a `Co-Authored-By: Claude` trailer, and the unedited chat exports are in [`prompts/`](prompts/).
+**Tools:** I used only Claude Code (Anthropic's Claude) for development. Every commit it helped with carries a `Co-Authored-By: Claude` trailer, and the unedited chat exports are in [`prompts/`](prompts/). A structured summary of the main prompts, the rules each gave the AI and why, is in [docs/prompting-playbook.md](docs/prompting-playbook.md).
 
 **How I used it**
 
