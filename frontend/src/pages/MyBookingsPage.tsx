@@ -8,23 +8,13 @@ import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, SkeletonGrid } from '../components/ui'
 import { DateBlock } from '../components/EventCard'
 import { IconPin } from '../components/icons'
-import { canCancel, hasStarted } from '../lib/events'
+import { canCancel, groupBookings, hasStarted, type BookingTab } from '../lib/events'
 import { bookingRef, googleCalendarUrl } from '../lib/calendar'
 import { formatDateTime, formatMoney, titleCase } from '../lib/format'
 import type { Booking, WaitlistEntry } from '../types'
 
-type Tab = 'upcoming' | 'past' | 'cancelled'
+type Tab = BookingTab
 
-export function groupBookings(list: Booking[], now: number = Date.now()): Record<Tab, Booking[]> {
-  const out: Record<Tab, Booking[]> = { upcoming: [], past: [], cancelled: [] }
-  for (const b of list) {
-    if (b.status === 'CANCELLED') out.cancelled.push(b)
-    else if (hasStarted(b.event, now)) out.past.push(b)
-    else out.upcoming.push(b)
-  }
-  out.upcoming.sort((a, b) => new Date(a.event.dateTime).getTime() - new Date(b.event.dateTime).getTime())
-  return out
-}
 
 export function MyBookingsPage() {
   const [bookings, setBookings] = useState<Booking[] | null>(null)

@@ -1,4 +1,5 @@
-import type { Booking, EventItem } from '../types'
+import type { Booking, EventInput, EventItem } from '../types'
+import { toLocalInputValue } from './format'
 
 /** Server rule: one booking can hold at most this many tickets. */
 export const MAX_TICKETS_PER_BOOKING = 10
@@ -56,4 +57,30 @@ export function totalFor(price: number, tickets: number): number {
 /** What a percentage takes off, rounded to the paisa as the server does (it has the final word). */
 export function discountFor(price: number, tickets: number, percentOff: number): number {
   return Math.round(price * tickets * percentOff + 1e-6) / 100
+}
+
+export type BookingTab = 'upcoming' | 'past' | 'cancelled'
+
+export function groupBookings(list: Booking[], now: number = Date.now()): Record<BookingTab, Booking[]> {
+  const out: Record<BookingTab, Booking[]> = { upcoming: [], past: [], cancelled: [] }
+  for (const b of list) {
+    if (b.status === 'CANCELLED') out.cancelled.push(b)
+    else if (hasStarted(b.event, now)) out.past.push(b)
+    else out.upcoming.push(b)
+  }
+  out.upcoming.sort((a, b) => new Date(a.event.dateTime).getTime() - new Date(b.event.dateTime).getTime())
+  return out
+}
+
+/** Only the fields the admin actually changed, so an untouched past date is not re-validated. */
+export function changedFields(original: EventItem, next: EventInput): Partial<EventInput> {
+  const out: Partial<EventInput> = {}
+  if (next.code !== original.code) out.code = next.code
+  if (next.name !== original.name) out.name = next.name
+  if (next.venue !== original.venue) out.venue = next.venue
+  if (next.category !== original.category) out.category = next.category
+  if (toLocalInputValue(next.dateTime) !== toLocalInputValue(original.dateTime)) out.dateTime = next.dateTime
+  if (next.price !== original.price) out.price = next.price
+  if (next.seatsAvailable !== original.seatsAvailable) out.seatsAvailable = next.seatsAvailable
+  return out
 }

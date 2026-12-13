@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { eventsApi } from '../api'
 import { ApiError, errorMessage, fieldErrors } from '../api/client'
-import { CATEGORIES, type EventInput, type EventItem } from '../types'
+import { CATEGORIES, type EventItem } from '../types'
 import { toLocalInputValue, titleCase } from '../lib/format'
+import { changedFields } from '../lib/events'
 import { toEventInput, validateEventForm, type EventFormErrors, type EventFormValues } from '../lib/validation'
 import { Modal } from './Modal'
-import { errProps, Field } from './ui'
+import { errProps } from '../lib/a11y'
+import { Field } from './ui'
 
 const EMPTY: EventFormValues = { code: '', name: '', venue: '', category: 'CONCERT', dateTime: '', price: '', seatsAvailable: '' }
 
@@ -16,18 +18,6 @@ function toForm(e: EventItem): EventFormValues {
   }
 }
 
-/** Only the fields the admin actually changed, so an untouched past date is not re-validated. */
-export function changedFields(original: EventItem, next: EventInput): Partial<EventInput> {
-  const out: Partial<EventInput> = {}
-  if (next.code !== original.code) out.code = next.code
-  if (next.name !== original.name) out.name = next.name
-  if (next.venue !== original.venue) out.venue = next.venue
-  if (next.category !== original.category) out.category = next.category
-  if (toLocalInputValue(next.dateTime) !== toLocalInputValue(original.dateTime)) out.dateTime = next.dateTime
-  if (next.price !== original.price) out.price = next.price
-  if (next.seatsAvailable !== original.seatsAvailable) out.seatsAvailable = next.seatsAvailable
-  return out
-}
 
 interface Props {
   open: boolean
