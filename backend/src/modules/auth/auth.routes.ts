@@ -2,7 +2,13 @@ import { RequestHandler, Router } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { parseOrThrow } from '../../utils/validation';
 import { currentUser } from '../../middleware/auth';
-import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from './auth.schemas';
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './auth.schemas';
 import { AuthService } from './auth.service';
 import { PasswordResetService } from './passwordReset.service';
 
@@ -43,6 +49,16 @@ export function authRouter(
       const { token, password } = parseOrThrow(resetPasswordSchema, req.body);
       await resets.resetPassword(token, password);
       res.json({ message: 'Your password has been reset. You can now log in.' });
+    }),
+  );
+
+  router.post(
+    '/change-password',
+    authenticate,
+    asyncHandler(async (req, res) => {
+      res.json(
+        await service.changePassword(currentUser(req).id, parseOrThrow(changePasswordSchema, req.body)),
+      );
     }),
   );
 
