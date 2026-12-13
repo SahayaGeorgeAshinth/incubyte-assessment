@@ -15,6 +15,7 @@ export function validatePassword(pw: string): string | undefined {
   if (!pw) return 'Password is required.'
   if (pw.length < 8) return 'Use at least 8 characters.'
   if (pw.length > 72) return 'Use at most 72 characters.'
+  if (new TextEncoder().encode(pw).length > 72) return 'This password is too long: accented letters and emoji count as more than one character.'
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'Include at least one letter and one number.'
 }
 
