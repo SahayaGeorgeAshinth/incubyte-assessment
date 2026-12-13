@@ -1,6 +1,6 @@
 import { Event, Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../errors/HttpError';
-import { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './event.schemas';
+import { CreateEventInput, MAX_SEATS, SearchEventsQuery, UpdateEventInput } from './event.schemas';
 
 /** Escapes LIKE wildcards so user input like "%" or "_" matches literally. */
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
@@ -83,9 +83,20 @@ export class EventService {
   }
 
   /** Atomic increment, so concurrent bookings and seat additions never lose updates. */
+  /** One conditional update, so two admins adding seats at once can't jointly pass the cap. */
   async addSeats(id: string, seats: number): Promise<Event> {
-    await this.getById(id);
-    return this.db.event.update({ where: { id }, data: { seatsAvailable: { increment: seats } } });
+    const { count } = await this.db.event.updateMany({
+      where: { id, dateTime: { gt: new Date() }, seatsAvailable: { lte: MAX_SEATS - seats } },
+      data: { seatsAvailable: { increment: seats } },
+    });
+    const event = await this.getById(id);
+    if (count === 1) return event;
+    if (event.dateTime.getTime() <= Date.now()) {
+      throw new ConflictError('Cannot add seats to an event that has already started');
+    }
+    throw new ConflictError(
+      `An event can have at most ${MAX_SEATS} seats available; it has ${event.seatsAvailable}`,
+    );
   }
 
   private translateUniqueCode(err: unknown, code?: string): unknown {

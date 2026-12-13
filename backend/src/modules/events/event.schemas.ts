@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const MAX_PRICE = 1_000_000;
 export const MAX_SEATS_PER_REQUEST = 100_000;
+export const MAX_SEATS = 1_000_000;
 const CATEGORIES = Object.values(EventCategory) as [EventCategory, ...EventCategory[]];
 
 const isValidDate = (value: string) => !Number.isNaN(Date.parse(value));
@@ -47,7 +48,7 @@ export const createEventSchema = z.object({
     .number({ error: 'Seats available must be a number' })
     .int('Seats available must be a whole number')
     .min(0, 'Seats available cannot be negative')
-    .max(1_000_000, 'Seats available cannot exceed 1000000'),
+    .max(MAX_SEATS, `Seats available cannot exceed ${MAX_SEATS}`),
 });
 
 export const updateEventSchema = createEventSchema

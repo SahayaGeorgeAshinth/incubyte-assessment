@@ -412,6 +412,7 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
+          409: error('The event has already started, or the total would pass 1,000,000 seats'),
         },
       },
     },
