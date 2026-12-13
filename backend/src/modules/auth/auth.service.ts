@@ -62,6 +62,9 @@ export class AuthService {
   }
 
   private issue(user: User): AuthResult {
-    return { token: this.tokens.sign({ sub: user.id, role: user.role }), user: toPublicUser(user) };
+    return {
+      token: this.tokens.sign({ sub: user.id, role: user.role, ver: user.tokenVersion }),
+      user: toPublicUser(user),
+    };
   }
 }
