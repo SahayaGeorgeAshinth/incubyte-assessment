@@ -1,5 +1,5 @@
 import { download, request } from './client'
-import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, PromoCode, PromoCodeInput, PromoQuote, TicketLookup, User, WaitlistEntry, WaitlistPlace } from '../types'
+import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, ForgotPasswordResult, PromoCode, PromoCodeInput, PromoQuote, TicketLookup, User, WaitlistEntry, WaitlistPlace } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -7,7 +7,7 @@ export const authApi = {
   register: (name: string, email: string, password: string) =>
     request<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } }),
   forgotPassword: (email: string) =>
-    request<{ message: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
+    request<ForgotPasswordResult>('/auth/forgot-password', { method: 'POST', body: { email } }),
   resetPassword: (token: string, password: string) =>
     request<{ message: string }>('/auth/reset-password', { method: 'POST', body: { token, password } }),
   changePassword: (currentPassword: string, newPassword: string) =>

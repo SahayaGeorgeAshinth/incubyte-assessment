@@ -90,7 +90,7 @@ export function EventCard({ event, onBook, now, waitlist }: { event: EventItem; 
                 aria-label={`Leave the waitlist for ${event.name}`}>Leave</button>
             ) : (
               <button type="button" className="btn-secondary" disabled={waitlist.busy} onClick={() => waitlist.onJoin(event)}
-                title="We'll tell you when seats free up" aria-label={`Join the waitlist for ${event.name}`}>Join waitlist</button>
+                title="Hold your place in line in case seats free up" aria-label={`Join the waitlist for ${event.name}`}>Join waitlist</button>
             )
           ) : (
             <button type="button" className="btn-primary" disabled={!bookable} title={reason} onClick={() => onBook(event)}

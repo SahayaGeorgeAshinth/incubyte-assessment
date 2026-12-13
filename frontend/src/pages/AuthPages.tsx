@@ -8,6 +8,7 @@ import { Field } from '../components/ui'
 import { Logo } from '../components/Layout'
 import { AuthShowcase } from '../components/AuthShowcase'
 import { passwordStrength, validateEmail, validateLogin, validateNewPassword, validateRegister } from '../lib/validation'
+import type { ForgotPasswordResult } from '../types'
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
@@ -151,6 +152,9 @@ export function RegisterPage() {
 const SuccessNote = ({ children }: { children: ReactNode }) => (
   <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200 ring-inset">{children}</p>
 )
+const InfoNote = ({ children }: { children: ReactNode }) => (
+  <p role="status" className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">{children}</p>
+)
 const ErrorNote = ({ children }: { children: ReactNode }) => (
   <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset">{children}</p>
 )
@@ -159,7 +163,7 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
-  const [sent, setSent] = useState<string | null>(null)
+  const [sent, setSent] = useState<ForgotPasswordResult | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {
@@ -171,7 +175,7 @@ export function ForgotPasswordPage() {
     if (v) return
     setBusy(true)
     try {
-      setSent((await authApi.forgotPassword(email.trim().toLowerCase())).message)
+      setSent(await authApi.forgotPassword(email.trim().toLowerCase()))
     } catch (err) {
       setError(fieldErrors(err).email)
       setFormError(errorMessage(err))
@@ -183,10 +187,12 @@ export function ForgotPasswordPage() {
   return (
     <AuthShell title="Reset your password" subtitle={<>Remembered it? <Link to="/login" className="font-semibold text-indigo-600 hover:underline">Sign in</Link></>}>
       {sent ? (
-        <SuccessNote>{sent} The link works once and expires in 30 minutes.</SuccessNote>
+        sent.emailDelivery === false
+          ? <InfoNote>{sent.message}</InfoNote>
+          : <SuccessNote>{sent.message} The link works once and expires in 30 minutes.</SuccessNote>
       ) : (
         <form onSubmit={submit} noValidate className="space-y-4">
-          <Field id="email" label="Email" error={error} hint="We'll send a link to set a new password.">
+          <Field id="email" label="Email" error={error} hint="Enter the email you signed up with.">
             <input {...errProps('email', error)} type="email" className="input" autoComplete="email" value={email} maxLength={254}
               onChange={(e) => setEmail(e.target.value)} disabled={busy} />
           </Field>
