@@ -77,6 +77,8 @@ export class PromoCodeService {
   async quote(eventId: string, rawCode: string, tickets: number, now = new Date()): Promise<PromoQuote> {
     const event = await this.db.event.findUnique({ where: { id: eventId } });
     if (!event) throw new NotFoundError('Event not found');
+    if (event.cancelledAt) throw new ConflictError('Event has been cancelled');
+    if (event.dateTime <= now) throw new ConflictError('Event has already started');
     const code = normaliseCode(rawCode);
     const promo = await this.db.promoCode.findUnique({ where: { code } });
     const problem = whyUnusable(promo, code, eventId, now);
