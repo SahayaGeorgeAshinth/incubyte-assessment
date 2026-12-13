@@ -193,6 +193,9 @@ export function MyBookingsPage() {
                   <div className="sm:text-right">
                     <p className="text-lg font-semibold text-slate-900 tabular-nums">{formatMoney(b.totalPrice)}</p>
                     <p className="text-xs text-slate-500">{b.tickets} ticket{b.tickets === 1 ? '' : 's'}</p>
+                    {!!b.discount && b.discount > 0 && b.promoCode && (
+                      <p className="text-xs font-medium text-emerald-700">Saved {formatMoney(b.discount)} with {b.promoCode}</p>
+                    )}
                   </div>
                   {b.status === 'CONFIRMED' && (
                     <div className="flex flex-wrap items-center justify-end gap-2">

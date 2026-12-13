@@ -5,6 +5,7 @@ import { availabilityLabel } from '../components/EventCard'
 import { AddSeatsModal, EventFormModal } from '../components/EventFormModal'
 import { AttendeesModal } from '../components/AttendeesModal'
 import { CheckInModal } from '../components/CheckInModal'
+import { PromoCodesModal } from '../components/PromoCodesModal'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
@@ -27,6 +28,7 @@ export function AdminPage() {
   const [checkInFor, setCheckInFor] = useState<EventItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [cancelling, setCancelling] = useState<EventItem | null>(null)
+  const [promosOpen, setPromosOpen] = useState(false)
   const toast = useToast()
 
   useEffect(() => {
@@ -83,7 +85,12 @@ export function AdminPage() {
       <PageHeader
         title="Manage events"
         description="Create, edit and remove events, and add seats."
-        action={<button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}><IconPlus size={16} />New event</button>}
+        action={
+          <div className="flex gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setPromosOpen(true)}>Promo codes</button>
+            <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}><IconPlus size={16} />New event</button>
+          </div>
+        }
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -171,6 +178,7 @@ export function AdminPage() {
       <ConfirmDialog open={!!deleting} title="Delete this event?" busy={busy} confirmLabel="Delete event"
         body={deleting && <>This permanently removes <strong>{deleting.name}</strong> ({deleting.code}). Events with confirmed upcoming bookings can't be deleted.</>}
         onConfirm={confirmDelete} onClose={() => !busy && setDeleting(null)} />
+      <PromoCodesModal open={promosOpen} events={events ?? []} onClose={() => setPromosOpen(false)} />
       <CancelEventModal key={cancelling?.id ?? 'closed'} event={cancelling} onClose={() => setCancelling(null)}
         onCancelled={(ev, bookings) => {
           upsert(ev)

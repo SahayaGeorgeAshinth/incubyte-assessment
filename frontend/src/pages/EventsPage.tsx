@@ -217,7 +217,8 @@ export function EventsPage() {
         onStale={refresh}
         onBooked={(b) => {
           setBooking(null)
-          toast.success(`Booked ${b.tickets} ticket${b.tickets === 1 ? '' : 's'} for ${b.event?.name ?? 'your event'}.`)
+          const saved = b.discount && b.discount > 0 ? ` You saved ${formatMoney(b.discount)}.` : ''
+          toast.success(`Booked ${b.tickets} ticket${b.tickets === 1 ? '' : 's'} for ${b.event?.name ?? 'your event'}.${saved}`)
           refresh()
         }}
       />

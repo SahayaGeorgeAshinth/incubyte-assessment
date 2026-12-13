@@ -1,5 +1,5 @@
 import { download, request } from './client'
-import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, User, WaitlistEntry, WaitlistPlace } from '../types'
+import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, PromoCode, PromoCodeInput, PromoQuote, User, WaitlistEntry, WaitlistPlace } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -39,14 +39,17 @@ export const eventsApi = {
   remove: (id: string) => request<void>(`/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSeats: (id: string, seats: number) =>
     request<EventItem>(`/events/${encodeURIComponent(id)}/add-seats`, { method: 'POST', body: { seats } }),
+  /** What a promo code would take off, without using it. */
+  promoCheck: (id: string, code: string, tickets: number) =>
+    request<PromoQuote>(`/events/${encodeURIComponent(id)}/promo-check`, { method: 'POST', body: { code, tickets } }),
   /** Organiser cancels the event: its bookings are cancelled and guests are told. */
   cancel: (id: string, reason?: string) =>
     request<EventCancellation>(`/events/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: reason?.trim() ? { reason: reason.trim() } : {} }),
   /** The key makes a retried request safe: the server books once and replays the result. */
-  book: (id: string, tickets: number, idempotencyKey?: string) =>
+  book: (id: string, tickets: number, idempotencyKey?: string, promoCode?: string) =>
     request<Booking>(`/events/${encodeURIComponent(id)}/book`, {
       method: 'POST',
-      body: { tickets },
+      body: promoCode ? { tickets, promoCode } : { tickets },
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     }),
 }
@@ -64,6 +67,10 @@ export const waitlistApi = {
 }
 
 export const adminApi = {
+  promoCodes: (signal?: AbortSignal) => request<PromoCode[]>('/admin/promo-codes', { signal }),
+  createPromoCode: (input: PromoCodeInput) => request<PromoCode>('/admin/promo-codes', { method: 'POST', body: input }),
+  deactivatePromoCode: (id: string) =>
+    request<PromoCode>(`/admin/promo-codes/${encodeURIComponent(id)}/deactivate`, { method: 'POST' }),
   stats: (signal?: AbortSignal) => request<AdminStats>('/admin/stats', { signal }),
   attendees: (eventId: string, signal?: AbortSignal) =>
     request<AttendeeList>(`/admin/events/${encodeURIComponent(eventId)}/attendees`, { signal }),
