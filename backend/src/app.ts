@@ -8,6 +8,7 @@ import { prisma } from './lib/prisma';
 import { adminRouter } from './modules/admin/admin.routes';
 import { StatsService } from './modules/admin/stats.service';
 import { AttendeesService } from './modules/admin/attendees.service';
+import { CheckInService } from './modules/admin/checkIn.service';
 import { authenticate, requireRole } from './middleware/auth';
 import { staticSite } from './middleware/staticSite';
 import { RateLimitConfig, rateLimiter, securityHeaders } from './middleware/security';
@@ -99,7 +100,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     '/api/admin',
     requireAuth,
     adminOnly,
-    adminRouter(new StatsService(deps.db), new AttendeesService(deps.db)),
+    adminRouter(new StatsService(deps.db), new AttendeesService(deps.db), new CheckInService(deps.db)),
   );
 
   if (deps.staticDir) {

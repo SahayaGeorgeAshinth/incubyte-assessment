@@ -18,7 +18,9 @@ beforeEach(async () => {
 afterAll(() => testDb.$disconnect());
 
 const checkIn = (user: TestUser | null, eventId: string, body: unknown) => {
-  const req = request(app).post(`/api/admin/events/${eventId}/check-in`).send(body as object);
+  const req = request(app)
+    .post(`/api/admin/events/${eventId}/check-in`)
+    .send(body as object);
   return user ? req.set(...bearer(user.token)) : req;
 };
 const undo = (user: TestUser | null, eventId: string, bookingId: string) => {
@@ -134,7 +136,12 @@ describe('POST /api/admin/events/:id/check-in', () => {
   it('refuses a ticket for a different event and names that event', async () => {
     const here = await insertEvent({ name: 'Gig' });
     const elsewhere = await insertEvent({ name: 'Jazz Night', code: 'JAZZ-1' });
-    const booking = await insertBooking({ userId: alice.id, eventId: elsewhere.id, tickets: 1, unitPrice: 10 });
+    const booking = await insertBooking({
+      userId: alice.id,
+      eventId: elsewhere.id,
+      tickets: 1,
+      unitPrice: 10,
+    });
 
     const res = await checkIn(admin, here.id, { code: booking.id });
 
@@ -146,7 +153,12 @@ describe('POST /api/admin/events/:id/check-in', () => {
   it('does not find a reference that belongs to another event', async () => {
     const here = await insertEvent();
     const elsewhere = await insertEvent();
-    const booking = await insertBooking({ userId: alice.id, eventId: elsewhere.id, tickets: 1, unitPrice: 10 });
+    const booking = await insertBooking({
+      userId: alice.id,
+      eventId: elsewhere.id,
+      tickets: 1,
+      unitPrice: 10,
+    });
 
     const res = await checkIn(admin, here.id, { code: booking.id.slice(0, 8) });
 
@@ -167,7 +179,11 @@ describe('POST /api/admin/events/:id/check-in', () => {
     ['an empty code', { code: '   ' }, 'Enter or scan a ticket code'],
     ['a missing code', {}, 'Enter or scan a ticket code'],
     ['a code that is not text', { code: 12345678 }, 'Enter or scan a ticket code'],
-    ['a QR code from somewhere else', { code: 'https://example.com/promo' }, 'This is not a TicketHive ticket'],
+    [
+      'a QR code from somewhere else',
+      { code: 'https://example.com/promo' },
+      'This is not a TicketHive ticket',
+    ],
     ['a reference that is too short', { code: 'ABC' }, 'This is not a TicketHive ticket'],
     ['an absurdly long code', { code: 'A'.repeat(500) }, 'This is not a TicketHive ticket'],
   ])('rejects %s with 400', async (_label, body, message) => {
@@ -277,7 +293,9 @@ describe('check-in and the rest of the app', () => {
     const booking = await insertBooking({ userId: alice.id, eventId: event.id, tickets: 1, unitPrice: 10 });
     const scan = await checkIn(admin, event.id, { code: booking.id });
 
-    const res = await request(app).get('/api/bookings/me').set(...bearer(alice.token));
+    const res = await request(app)
+      .get('/api/bookings/me')
+      .set(...bearer(alice.token));
 
     expect(res.body[0].checkedInAt).toBe(scan.body.ticket.checkedInAt);
   });
