@@ -186,6 +186,34 @@ export const openApiDocument = {
           },
         },
       },
+      TicketLookup: {
+        type: 'object',
+        properties: {
+          ticket: {
+            type: 'object',
+            properties: {
+              bookingId: { type: 'string', format: 'uuid' },
+              ref: { type: 'string', description: 'The 8-character reference printed on the ticket' },
+              name: { type: 'string' },
+              email: { type: 'string', format: 'email' },
+              tickets: { type: 'integer' },
+              status: { type: 'string', enum: ['CONFIRMED', 'CANCELLED'] },
+              checkedInAt: { type: 'string', format: 'date-time', nullable: true },
+            },
+          },
+          event: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              code: { type: 'string' },
+              name: { type: 'string' },
+              venue: { type: 'string' },
+              dateTime: { type: 'string', format: 'date-time' },
+              cancelledAt: { type: 'string', format: 'date-time', nullable: true },
+            },
+          },
+        },
+      },
       CheckIn: {
         type: 'object',
         properties: {
@@ -755,13 +783,19 @@ export const openApiDocument = {
         tags: ['Admin'],
         summary: 'Check a guest in at the door with their ticket code (admin)',
         description:
-          'Accepts the QR text (TICKETHIVE:<booking id>), the bare booking id or the 8-character reference. A ticket is checked in once; a repeat scan returns ALREADY_CHECKED_IN with the first check-in time. Check-in closes 24 hours after the event starts.',
+          'Accepts the QR link (https://<site>/check-in/<booking id>), the older QR text (TICKETHIVE:<booking id>), the bare booking id or the 8-character reference. A ticket is checked in once; a repeat scan returns ALREADY_CHECKED_IN with the first check-in time. Check-in closes 24 hours after the event starts.',
         requestBody: {
           required: true,
           content: json({
             type: 'object',
             required: ['code'],
-            properties: { code: { type: 'string', maxLength: 100, example: 'TICKETHIVE:3f2b...' } },
+            properties: {
+              code: {
+                type: 'string',
+                maxLength: 200,
+                example: 'https://tickethive.example.com/check-in/3f2b...',
+              },
+            },
           }),
         },
         responses: {
@@ -773,6 +807,29 @@ export const openApiDocument = {
           409: error(
             'Cancelled booking or event, ticket for another event, ambiguous reference, or check-in closed',
           ),
+        },
+      },
+    },
+    '/admin/tickets/{bookingId}': {
+      parameters: [
+        {
+          name: 'bookingId',
+          in: 'path',
+          required: true,
+          description: 'Booking id, as in the ticket link',
+          schema: { type: 'string', format: 'uuid' },
+        },
+      ],
+      get: {
+        tags: ['Admin'],
+        summary: 'Look up one ticket and its event before checking it in (admin)',
+        description:
+          'What door staff see after opening a ticket link with a phone camera. Reads only; check the guest in with POST /admin/events/{id}/check-in.',
+        responses: {
+          200: { description: 'The ticket and its event', content: json(ref('TicketLookup')) },
+          401: R[401],
+          403: R[403],
+          404: error('No booking matches this ticket'),
         },
       },
     },
