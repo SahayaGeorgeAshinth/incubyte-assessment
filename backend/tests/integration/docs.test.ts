@@ -27,6 +27,9 @@ describe('API documentation', () => {
         'GET /health',
         'POST /auth/register',
         'POST /auth/login',
+        'POST /auth/forgot-password',
+        'POST /auth/reset-password',
+        'POST /auth/change-password',
         'GET /auth/me',
         'GET /events',
         'POST /events',
@@ -38,7 +41,9 @@ describe('API documentation', () => {
         'POST /events/{id}/book',
         'GET /bookings/me',
         'POST /bookings/{id}/cancel',
+        'GET /bookings/{id}/calendar.ics',
         'GET /admin/stats',
+        'GET /admin/events/{id}/attendees',
       ].sort(),
     );
   });

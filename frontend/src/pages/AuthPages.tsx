@@ -1,11 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { authApi } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { errorMessage, fieldErrors } from '../api/client'
 import { errProps, Field } from '../components/ui'
 import { Logo } from '../components/Layout'
 import { IconCheck } from '../components/icons'
-import { passwordStrength, validateLogin, validateRegister } from '../lib/validation'
+import { passwordStrength, validateEmail, validateLogin, validateNewPassword, validateRegister } from '../lib/validation'
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
@@ -33,7 +34,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: Rea
   )
 }
 
-function PasswordInput(props: { id: string; value: string; onChange: (v: string) => void; error?: string; autoComplete: string; disabled?: boolean }) {
+export function PasswordInput(props: { id: string; value: string; onChange: (v: string) => void; error?: string; autoComplete: string; disabled?: boolean }) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">
@@ -88,6 +89,7 @@ export function LoginPage() {
         <Field id="password" label="Password" error={errors.password}>
           <PasswordInput id="password" value={password} onChange={setPassword} error={errors.password} autoComplete="current-password" disabled={busy} />
         </Field>
+        <p className="-mt-1 text-right text-sm"><Link to="/forgot-password" className="font-medium text-indigo-600 hover:underline">Forgot password?</Link></p>
         {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset">{formError}</p>}
         <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
@@ -151,6 +153,115 @@ export function RegisterPage() {
         {formError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset">{formError}</p>}
         <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
       </form>
+    </AuthShell>
+  )
+}
+
+const SuccessNote = ({ children }: { children: ReactNode }) => (
+  <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200 ring-inset">{children}</p>
+)
+const ErrorNote = ({ children }: { children: ReactNode }) => (
+  <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200 ring-inset">{children}</p>
+)
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | undefined>()
+  const [formError, setFormError] = useState<string | null>(null)
+  const [sent, setSent] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    const v = validateEmail(email)
+    setError(v)
+    setFormError(null)
+    if (v) return
+    setBusy(true)
+    try {
+      setSent((await authApi.forgotPassword(email.trim().toLowerCase())).message)
+    } catch (err) {
+      setError(fieldErrors(err).email)
+      setFormError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthShell title="Reset your password" subtitle={<>Remembered it? <Link to="/login" className="font-semibold text-indigo-600 hover:underline">Sign in</Link></>}>
+      {sent ? (
+        <SuccessNote>{sent} The link works once and expires in 30 minutes.</SuccessNote>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <Field id="email" label="Email" error={error} hint="We'll send a link to set a new password.">
+            <input {...errProps('email', error)} type="email" className="input" autoComplete="email" value={email} maxLength={254}
+              onChange={(e) => setEmail(e.target.value)} disabled={busy} />
+          </Field>
+          {formError && <ErrorNote>{formError}</ErrorNote>}
+          <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>
+        </form>
+      )}
+    </AuthShell>
+  )
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams()
+  const token = params.get('token') ?? ''
+  const [v, setV] = useState({ password: '', confirm: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = (k: keyof typeof v) => (val: string) => setV((s) => ({ ...s, [k]: val }))
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    const errs = validateNewPassword(v)
+    setErrors(errs as Record<string, string>)
+    setFormError(null)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    try {
+      setDone((await authApi.resetPassword(token, v.password)).message)
+    } catch (err) {
+      setErrors(fieldErrors(err))
+      setFormError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthShell title="Choose a new password" subtitle="Signing in again is needed on every device afterwards.">
+      {!token ? (
+        <ErrorNote>
+          This reset link is incomplete. <Link to="/forgot-password" className="font-semibold underline">Request a new link</Link>
+        </ErrorNote>
+      ) : done ? (
+        <div className="space-y-4">
+          <SuccessNote>{done}</SuccessNote>
+          <Link to="/login" className="btn-primary w-full">Sign in</Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <Field id="password" label="New password" error={errors.password} hint="8–72 characters with at least one letter and one number.">
+            <PasswordInput id="password" value={v.password} onChange={set('password')} error={errors.password} autoComplete="new-password" disabled={busy} />
+          </Field>
+          <Field id="confirm" label="Confirm new password" error={errors.confirm}>
+            <PasswordInput id="confirm" value={v.confirm} onChange={set('confirm')} error={errors.confirm} autoComplete="new-password" disabled={busy} />
+          </Field>
+          {formError && (
+            <ErrorNote>
+              {formError} <Link to="/forgot-password" className="font-semibold underline">Request a new link</Link>
+            </ErrorNote>
+          )}
+          <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
+        </form>
+      )}
     </AuthShell>
   )
 }

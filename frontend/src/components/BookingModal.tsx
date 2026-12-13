@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { eventsApi } from '../api'
 import { ApiError, errorMessage } from '../api/client'
 import type { Booking, EventItem } from '../types'
@@ -7,6 +7,7 @@ import { formatDateTime, formatMoney } from '../lib/format'
 import { Modal } from './Modal'
 import { DateBlock } from './EventCard'
 import { IconMinus, IconPlus } from './icons'
+import { newRequestKey } from '../lib/ids'
 
 interface Props {
   event: EventItem | null
@@ -20,11 +21,14 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
   const [qty, setQty] = useState('1')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // One key per booking request: a retry of the same request reuses it, so a lost response never books twice.
+  const attempt = useRef<{ key: string; tickets: number } | null>(null)
 
   useEffect(() => {
     setQty('1')
     setError(null)
     setBusy(false)
+    attempt.current = null
   }, [event?.id])
 
   if (!event) return null
@@ -49,7 +53,9 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
     setBusy(true)
     setError(null)
     try {
-      const booking = await eventsApi.book(event.id, n)
+      if (!attempt.current || attempt.current.tickets !== n) attempt.current = { key: newRequestKey(), tickets: n }
+      const booking = await eventsApi.book(event.id, n, attempt.current.key)
+      attempt.current = null
       onBooked(booking)
     } catch (err) {
       setError(errorMessage(err))

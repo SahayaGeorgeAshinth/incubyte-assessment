@@ -26,7 +26,7 @@ Everyone who registers through the API is a regular user; there is no way to sel
 
 ```bash
 createdb booking_test         # once; connection string lives in .env.test
-npm test                      # 154 tests, runs migrations on the test DB first
+npm test                      # 231 tests, runs migrations on the test DB first
 npm run test:coverage         # coverage report in coverage/
 ```
 
@@ -47,26 +47,30 @@ table truncated before each test. The latest run is in [docs/test-report.md](doc
 ## API
 
 Full contract with request and response shapes: [docs/api.md](docs/api.md). All endpoints are under `/api`;
-everything except register, login and health needs `Authorization: Bearer <token>`.
+everything except register, login, forgot password, reset password and health needs `Authorization: Bearer <token>`.
 
 | Method | Path | Who |
 | --- | --- | --- |
 | POST | `/auth/register`, `/auth/login` | public |
+| POST | `/auth/forgot-password`, `/auth/reset-password` | public |
+| POST | `/auth/change-password` | user |
 | GET | `/auth/me` | user |
 | GET | `/events` (upcoming), `/events/search`, `/events/:id` | user |
 | POST / PUT / DELETE | `/events`, `/events/:id` | admin |
 | POST | `/events/:id/add-seats` | admin |
-| POST | `/events/:id/book` | user |
+| POST | `/events/:id/book` (optional `Idempotency-Key`) | user |
 | GET | `/bookings/me` | user |
 | POST | `/bookings/:id/cancel` | booking owner |
+| GET | `/bookings/:id/calendar.ics` | booking owner |
 | GET | `/admin/stats` (seats sold, revenue, occupancy) | admin |
+| GET | `/admin/events/:id/attendees` (`?format=csv`) | admin |
 
 Interactive docs: Swagger UI at `/api/docs`, raw OpenAPI 3 at `/api/openapi.json`.
 
 Errors always look like `{ "error": "message", "details"?: [{ "path", "message" }] }` with
-400 / 401 / 403 / 404 / 409 / 413 / 429 / 500.
+400 / 401 / 403 / 404 / 409 / 413 / 422 / 429 / 500.
 
-Rate limits (per IP, configurable): `AUTH_RATE_LIMIT_MAX` login/register attempts per
+Rate limits (per IP, configurable): `AUTH_RATE_LIMIT_MAX` login, register and password-route attempts per
 `AUTH_RATE_LIMIT_WINDOW_MS` (default 20 per 15 min) and `API_RATE_LIMIT_MAX` per `API_RATE_LIMIT_WINDOW_MS` for
 all `/api` routes (default 300 per minute). Set `TRUST_PROXY=1` behind a reverse proxy so the real client IP is used.
 
@@ -103,7 +107,17 @@ tests/                 integration (Supertest + real DB) and unit tests
   (an event may keep its own code).
 - Tickets must be an integer from 1 to 10 (per-booking cap) and no more than seats available; strings,
   decimals, null and zero are rejected and seats stay unchanged.
+- One person holds at most 10 confirmed tickets per event across all their bookings, checked under the same row
+  lock as the seat reservation, so parallel requests can't pass it.
+- A repeated booking with the same `Idempotency-Key` returns the first booking instead of booking twice, even
+  when the two requests race; the same key for a different request is 422.
 - Events that have started cannot be booked, and their bookings cannot be cancelled.
+- Seats can't be added to a started event, and adding seats can't take an event past 1,000,000.
+- Password reset tokens are random, stored only as hashes, expire after 30 minutes, work once, and are voided by
+  a newer request; a reset or password change signs out every older session. Forgot password answers the same
+  for unknown emails.
+- Calendar files and attendee CSVs escape user text (RFC 5545 and RFC 4180), and the CSV neutralises cells that
+  spreadsheets would run as formulas.
 - Only the person who made a booking can cancel it (not even an admin), and only once.
 - Upcoming events with confirmed bookings cannot be deleted; otherwise bookings are removed with the event.
 - Events cannot be created in or moved into the past; price 0 (free) and 0 seats are allowed.

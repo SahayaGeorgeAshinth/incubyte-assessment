@@ -1,8 +1,23 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../errors/HttpError';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableEntityError,
+} from '../../errors/HttpError';
 import { BookingWithEvent } from './booking.dto';
+import { MAX_TICKETS_PER_USER_PER_EVENT } from './booking.schemas';
 
 type Tx = Prisma.TransactionClient;
+
+/** The outcome of a booking request; `replayed` is true when an idempotency key matched an earlier booking. */
+export interface BookingResult {
+  booking: BookingWithEvent;
+  replayed: boolean;
+}
+
+const isUniqueViolation = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 
 /**
  * Booking rules. Seat changes use conditional, single-statement updates inside a
@@ -12,7 +27,40 @@ type Tx = Prisma.TransactionClient;
 export class BookingService {
   constructor(private readonly db: PrismaClient) {}
 
-  book(userId: string, eventId: string, tickets: number): Promise<BookingWithEvent> {
+  /**
+   * Books tickets. With an idempotency key, a repeat of the same request returns the
+   * original booking instead of booking again; the per-user unique index on the key
+   * settles races between identical requests (the loser's transaction rolls back).
+   */
+  async book(
+    userId: string,
+    eventId: string,
+    tickets: number,
+    idempotencyKey?: string,
+  ): Promise<BookingResult> {
+    if (idempotencyKey) {
+      const earlier = await this.findByIdempotencyKey(userId, idempotencyKey);
+      if (earlier) return this.replay(earlier, eventId, tickets);
+    }
+    try {
+      return {
+        booking: await this.reserveAndCreate(userId, eventId, tickets, idempotencyKey),
+        replayed: false,
+      };
+    } catch (err) {
+      if (!idempotencyKey || !isUniqueViolation(err)) throw err;
+      const winner = await this.findByIdempotencyKey(userId, idempotencyKey);
+      if (!winner) throw err;
+      return this.replay(winner, eventId, tickets);
+    }
+  }
+
+  private reserveAndCreate(
+    userId: string,
+    eventId: string,
+    tickets: number,
+    idempotencyKey?: string,
+  ): Promise<BookingWithEvent> {
     return this.db.$transaction(async (tx) => {
       const now = new Date();
       const reserved = await tx.event.updateMany({
@@ -23,7 +71,9 @@ export class BookingService {
         throw await this.explainBookingFailure(tx, eventId, tickets, now);
       }
 
-      // The row is now locked by our update, so the price read here is the one we charge.
+      // The event row is now locked by our update, so parallel bookings for this event wait
+      // here: the tickets counted below are final, and the price read is the one we charge.
+      await this.assertWithinPersonalLimit(tx, userId, eventId, tickets);
       const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
       return tx.booking.create({
         data: {
@@ -32,6 +82,7 @@ export class BookingService {
           tickets,
           unitPrice: event.price,
           totalPrice: event.price.mul(tickets),
+          idempotencyKey,
         },
         include: { event: true },
       });
@@ -44,6 +95,14 @@ export class BookingService {
       include: { event: true },
       orderBy: { bookedAt: 'desc' },
     });
+  }
+
+  /** A single booking of the caller's; 404 if it does not exist, 403 if it is someone else's. */
+  async getOwned(userId: string, bookingId: string): Promise<BookingWithEvent> {
+    const booking = await this.db.booking.findUnique({ where: { id: bookingId }, include: { event: true } });
+    if (!booking) throw new NotFoundError('Booking not found');
+    if (booking.userId !== userId) throw new ForbiddenError('You can only view your own bookings');
+    return booking;
   }
 
   cancel(userId: string, bookingId: string): Promise<BookingWithEvent> {
@@ -69,6 +128,42 @@ export class BookingService {
       });
       return tx.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { event: true } });
     });
+  }
+
+  /** Throwing here rolls the transaction back, returning the seats just reserved. */
+  private async assertWithinPersonalLimit(
+    tx: Tx,
+    userId: string,
+    eventId: string,
+    tickets: number,
+  ): Promise<void> {
+    const { _sum } = await tx.booking.aggregate({
+      where: { userId, eventId, status: 'CONFIRMED' },
+      _sum: { tickets: true },
+    });
+    const held = _sum.tickets ?? 0;
+    if (held + tickets > MAX_TICKETS_PER_USER_PER_EVENT) {
+      throw new ConflictError(
+        `You can hold at most ${MAX_TICKETS_PER_USER_PER_EVENT} tickets for this event; you already have ${held}`,
+      );
+    }
+  }
+
+  private findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<BookingWithEvent | null> {
+    return this.db.booking.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey } },
+      include: { event: true },
+    });
+  }
+
+  /** A key may only ever stand for one request; reusing it for another is a client bug. */
+  private replay(earlier: BookingWithEvent, eventId: string, tickets: number): BookingResult {
+    if (earlier.eventId !== eventId || earlier.tickets !== tickets) {
+      throw new UnprocessableEntityError(
+        'This Idempotency-Key was already used for a different booking request',
+      );
+    }
+    return { booking: earlier, replayed: true };
   }
 
   /** Works out which rule a failed conditional update broke, for a precise error message. */

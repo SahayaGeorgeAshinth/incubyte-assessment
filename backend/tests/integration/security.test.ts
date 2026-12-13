@@ -35,6 +35,19 @@ describe('rate limiting', () => {
     expect(blocked.headers['ratelimit-policy'] ?? blocked.headers.ratelimit).toBeDefined();
   });
 
+  it.each(['/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/change-password'])(
+    'applies the auth limit to %s, so reset links and current passwords cannot be brute forced',
+    async (path) => {
+      const app = createApp({
+        rateLimits: { auth: { limit: 2, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } },
+      });
+      await request(app).post(path).send({});
+      await request(app).post(path).send({});
+      const blocked = await request(app).post(path).send({});
+      expect(blocked.status).toBe(429);
+    },
+  );
+
   it('keeps the auth limit separate from the rest of the API', async () => {
     const app = createApp({
       rateLimits: { auth: { limit: 1, windowMs: 60_000 }, api: { limit: 1000, windowMs: 60_000 } },

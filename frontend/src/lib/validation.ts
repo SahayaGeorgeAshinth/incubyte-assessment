@@ -45,6 +45,23 @@ export function validateLogin(v: { email: string; password: string }) {
   return clean(e)
 }
 
+/** New password + confirmation, as on the reset-password page. */
+export function validateNewPassword(v: { password: string; confirm: string }) {
+  const e: Errors<'password' | 'confirm'> = {}
+  e.password = validatePassword(v.password)
+  if (!e.password && v.confirm !== v.password) e.confirm = 'Passwords do not match.'
+  return clean(e)
+}
+
+export function validateChangePassword(v: { current: string; password: string; confirm: string }) {
+  const e: Errors<'current' | 'password' | 'confirm'> = {}
+  if (!v.current) e.current = 'Current password is required.'
+  e.password = validatePassword(v.password)
+  if (!e.password && v.current && v.password === v.current) e.password = 'Choose a password different from the current one.'
+  if (!e.password && v.confirm !== v.password) e.confirm = 'Passwords do not match.'
+  return clean(e)
+}
+
 export interface EventFormValues {
   code: string
   name: string
@@ -62,8 +79,8 @@ export function validateEventForm(v: EventFormValues, opts: { now?: number; requ
   const e: EventFormErrors = {}
   const code = v.code.trim()
   if (!code) e.code = 'Event code is required.'
-  else if (code.length > 32) e.code = 'Use 32 characters or fewer.'
-  else if (!/^[A-Za-z0-9_-]+$/.test(code)) e.code = 'Use letters, numbers, dashes or underscores only.'
+  else if (!/^[A-Za-z0-9-]+$/.test(code)) e.code = 'Use letters, numbers or dashes only.'
+  else if (code.length < 3 || code.length > 20) e.code = 'Use 3-20 characters.'
   if (!v.name.trim()) e.name = 'Name is required.'
   else if (v.name.trim().length > 200) e.name = 'Name must be 200 characters or fewer.'
   if (!v.venue.trim()) e.venue = 'Venue is required.'

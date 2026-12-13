@@ -40,10 +40,16 @@ describe('event form validation', () => {
   it('accepts a valid form', () => {
     expect(validateEventForm(ok, { now })).toEqual({})
   })
+  it('accepts codes the server accepts: 3 to 20 letters, digits or hyphens', () => {
+    expect(validateEventForm({ ...ok, code: 'abc' }, { now })).toEqual({})
+    expect(validateEventForm({ ...ok, code: 'A'.repeat(20) }, { now })).toEqual({})
+  })
   it.each<[Partial<EventFormValues>, keyof EventFormValues, RegExp]>([
     [{ code: '' }, 'code', /required/],
     [{ code: 'has space' }, 'code', /letters, numbers/],
-    [{ code: 'x'.repeat(33) }, 'code', /32/],
+    [{ code: 'ab' }, 'code', /3-20/],
+    [{ code: 'x'.repeat(21) }, 'code', /3-20/],
+    [{ code: 'rock_27' }, 'code', /letters, numbers/],
     [{ name: '   ' }, 'name', /required/],
     [{ venue: '' }, 'venue', /required/],
     [{ category: 'PARTY' }, 'category', /Choose/],
