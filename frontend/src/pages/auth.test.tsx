@@ -10,6 +10,18 @@ describe('login', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   })
 
+  it('shows a sample e-ticket and what TicketHive offers beside the form', () => {
+    const { container } = renderApp('/login')
+    const panel = container.querySelector('aside')
+    expect(panel).not.toBeNull()
+    expect(panel).toHaveAttribute('aria-hidden', 'true')
+    expect(panel?.querySelector('[data-showcase="ticket"]')).not.toBeNull()
+    expect(panel?.querySelector('[data-showcase="ticket"] svg')).not.toBeNull()
+    expect(panel).toHaveTextContent('Your seat at every great event.')
+    expect(panel).toHaveTextContent('Admit 2')
+    expect(panel).toHaveTextContent('Checked in at the door')
+  })
+
   it('validates before calling the API', async () => {
     const api = mockApi({})
     renderApp('/login')
