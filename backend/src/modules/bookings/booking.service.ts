@@ -6,6 +6,7 @@ import {
   UnprocessableEntityError,
 } from '../../errors/HttpError';
 import { BookingWithEvent } from './booking.dto';
+import { MAX_TICKETS_PER_USER_PER_EVENT } from './booking.schemas';
 
 type Tx = Prisma.TransactionClient;
 
@@ -70,7 +71,9 @@ export class BookingService {
         throw await this.explainBookingFailure(tx, eventId, tickets, now);
       }
 
-      // The row is now locked by our update, so the price read here is the one we charge.
+      // The event row is now locked by our update, so parallel bookings for this event wait
+      // here: the tickets counted below are final, and the price read is the one we charge.
+      await this.assertWithinPersonalLimit(tx, userId, eventId, tickets);
       const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
       return tx.booking.create({
         data: {
@@ -117,6 +120,25 @@ export class BookingService {
       });
       return tx.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { event: true } });
     });
+  }
+
+  /** Throwing here rolls the transaction back, returning the seats just reserved. */
+  private async assertWithinPersonalLimit(
+    tx: Tx,
+    userId: string,
+    eventId: string,
+    tickets: number,
+  ): Promise<void> {
+    const { _sum } = await tx.booking.aggregate({
+      where: { userId, eventId, status: 'CONFIRMED' },
+      _sum: { tickets: true },
+    });
+    const held = _sum.tickets ?? 0;
+    if (held + tickets > MAX_TICKETS_PER_USER_PER_EVENT) {
+      throw new ConflictError(
+        `You can hold at most ${MAX_TICKETS_PER_USER_PER_EVENT} tickets for this event; you already have ${held}`,
+      );
+    }
   }
 
   private findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<BookingWithEvent | null> {
