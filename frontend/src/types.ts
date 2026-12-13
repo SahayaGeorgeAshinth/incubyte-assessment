@@ -13,6 +13,9 @@ export interface EventItem {
   dateTime: string
   price: number
   seatsAvailable: number
+  /** Set when the organiser cancelled the event; it can no longer be booked. */
+  cancelledAt?: string | null
+  cancellationReason?: string | null
   createdAt?: string
   updatedAt?: string
 }
@@ -65,6 +68,10 @@ export interface EventStats {
   revenue: number
   confirmedBookings: number
   cancelledBookings: number
+  /** True when the organiser cancelled the event. */
+  cancelled?: boolean
+  /** People waiting for a seat. */
+  waitlisted?: number
 }
 
 export interface AdminStats {
@@ -77,6 +84,7 @@ export interface AdminStats {
     confirmedBookings: number
     cancelledBookings: number
     occupancyRate: number
+    waitlisted?: number
   }
   events: EventStats[]
 }
@@ -103,3 +111,10 @@ export interface CheckInResponse {
   ticket: { bookingId: string; ref: string; name: string; email: string; tickets: number; checkedInAt: string | null }
   totals: { checkedInTickets: number; totalTickets: number }
 }
+
+/** A place on a sold-out event's waitlist. Position 1 is next in line. */
+export interface WaitlistPlace { eventId: string; position: number; joinedAt: string }
+export interface WaitlistEntry extends WaitlistPlace { event: EventItem }
+
+/** POST /events/:id/cancel */
+export interface EventCancellation { event: EventItem; cancelledBookings: number; releasedTickets: number }

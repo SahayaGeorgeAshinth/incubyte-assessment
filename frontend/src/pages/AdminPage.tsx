@@ -5,7 +5,7 @@ import { availabilityLabel } from '../components/EventCard'
 import { AddSeatsModal, EventFormModal } from '../components/EventFormModal'
 import { AttendeesModal } from '../components/AttendeesModal'
 import { CheckInModal } from '../components/CheckInModal'
-import { ConfirmDialog } from '../components/Modal'
+import { ConfirmDialog, Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../components/ui'
 import { IconPlus } from '../components/icons'
@@ -26,6 +26,7 @@ export function AdminPage() {
   const [attendeesFor, setAttendeesFor] = useState<EventItem | null>(null)
   const [checkInFor, setCheckInFor] = useState<EventItem | null>(null)
   const [busy, setBusy] = useState(false)
+  const [cancelling, setCancelling] = useState<EventItem | null>(null)
   const toast = useToast()
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function AdminPage() {
 
   const stats = useMemo(() => {
     const list = events ?? []
-    const upcoming = list.filter((e) => !hasStarted(e))
+    const upcoming = list.filter((e) => !hasStarted(e) && !e.cancelledAt)
     return {
       upcoming: upcoming.length,
       soldOut: upcoming.filter((e) => e.seatsAvailable <= 0).length,
@@ -128,22 +129,28 @@ export function AdminPage() {
               {visible.map((e) => {
                 const a = availability(e)
                 const label = availabilityLabel(a, e.seatsAvailable)
-                const past = a === 'started'
+                const past = a === 'started' || (!!e.cancelledAt && hasStarted(e))
+                const cancelled = !!e.cancelledAt
                 return (
-                  <tr key={e.id} className={past ? 'text-slate-500' : 'hover:bg-slate-50/60'}>
+                  <tr key={e.id} className={past || cancelled ? 'text-slate-500' : 'hover:bg-slate-50/60'}>
                     <td className="px-4 py-3">
                       <p className="font-medium text-slate-900">{e.name}</p>
                       <p className="text-xs text-slate-500"><span className="font-mono">{e.code}</span> · {titleCase(e.category)} · {e.venue}</p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">{formatDateTime(e.dateTime)}</td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatPrice(e.price)}</td>
-                    <td className="whitespace-nowrap px-4 py-3"><Badge tone={label.tone} dot>{past ? 'Ended' : a === 'sold-out' ? 'Sold out' : e.seatsAvailable.toLocaleString()}</Badge></td>
+                    <td className="whitespace-nowrap px-4 py-3"><Badge tone={label.tone} dot>{cancelled ? 'Cancelled' : past ? 'Ended' : a === 'sold-out' ? 'Sold out' : e.seatsAvailable.toLocaleString()}</Badge></td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex gap-1">
                         <button type="button" className="btn-ghost px-3" onClick={() => setAttendeesFor(e)} aria-label={`Attendees for ${e.name}`}>Attendees</button>
-                        <button type="button" className="btn-ghost px-3" onClick={() => setCheckInFor(e)} aria-label={`Check in guests for ${e.name}`}>Check-in</button>
-                        <button type="button" className="btn-ghost px-3" disabled={past} onClick={() => setSeatsFor(e)} aria-label={`Add seats to ${e.name}`}>+ Seats</button>
-                        <button type="button" className="btn-ghost px-3" onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
+                        {!cancelled && (
+                          <>
+                            <button type="button" className="btn-ghost px-3" onClick={() => setCheckInFor(e)} aria-label={`Check in guests for ${e.name}`}>Check-in</button>
+                            <button type="button" className="btn-ghost px-3" disabled={past} onClick={() => setSeatsFor(e)} aria-label={`Add seats to ${e.name}`}>+ Seats</button>
+                            <button type="button" className="btn-ghost px-3" onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
+                            {!past && <button type="button" className="btn-ghost px-3 text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setCancelling(e)} aria-label={`Cancel ${e.name}`}>Cancel</button>}
+                          </>
+                        )}
                         <button type="button" className="btn-ghost px-3 text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setDeleting(e)} aria-label={`Delete ${e.name}`}>Delete</button>
                       </div>
                     </td>
@@ -164,6 +171,62 @@ export function AdminPage() {
       <ConfirmDialog open={!!deleting} title="Delete this event?" busy={busy} confirmLabel="Delete event"
         body={deleting && <>This permanently removes <strong>{deleting.name}</strong> ({deleting.code}). Events with confirmed upcoming bookings can't be deleted.</>}
         onConfirm={confirmDelete} onClose={() => !busy && setDeleting(null)} />
+      <CancelEventModal key={cancelling?.id ?? 'closed'} event={cancelling} onClose={() => setCancelling(null)}
+        onCancelled={(ev, bookings) => {
+          upsert(ev)
+          setCancelling(null)
+          toast.success(bookings === 0
+            ? `Cancelled ${ev.name}. It had no bookings.`
+            : `Cancelled ${ev.name}. ${bookings} booking${bookings === 1 ? ' was' : 's were'} cancelled and their guests told.`)
+        }} />
     </div>
+  )
+}
+
+const MAX_REASON = 500
+
+/** Organiser cancels an upcoming event, with an optional reason that guests see. */
+function CancelEventModal({ event, onClose, onCancelled }: {
+  event: EventItem | null
+  onClose: () => void
+  onCancelled: (e: EventItem, cancelledBookings: number) => void
+}) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    if (!event || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await eventsApi.cancel(event.id, reason)
+      onCancelled(res.event, res.cancelledBookings)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open={!!event} title="Cancel this event?" onClose={onClose} busy={busy} size="sm">
+      {event && (
+        <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
+          <p className="text-sm text-slate-600">
+            Every booking for <strong>{event.name}</strong> ({event.code}) is cancelled, its guests and anyone on the waitlist are told, and the event can no longer be booked. This can't be undone.
+          </p>
+          <label htmlFor="cancel-reason" className="label mt-4">Reason for guests (optional)</label>
+          <textarea id="cancel-reason" className="input min-h-20" value={reason} maxLength={MAX_REASON}
+            onChange={(e) => setReason(e.target.value)} placeholder="For example: the venue has flooded" />
+          <p className="mt-1 text-right text-xs text-slate-500 tabular-nums">{reason.length}/{MAX_REASON}</p>
+          {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" className="btn-secondary" onClick={onClose} disabled={busy} data-autofocus>Keep it</button>
+            <button type="submit" className="btn-danger" disabled={busy}>{busy ? 'Working…' : 'Cancel event'}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
   )
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { bookingsApi } from '../api'
+import { bookingsApi, waitlistApi } from '../api'
 import { errorMessage, saveFile } from '../api/client'
 import { ConfirmDialog } from '../components/Modal'
 import { TicketModal } from '../components/TicketModal'
@@ -11,7 +11,7 @@ import { IconPin } from '../components/icons'
 import { canCancel, hasStarted } from '../lib/events'
 import { bookingRef, googleCalendarUrl } from '../lib/calendar'
 import { formatDateTime, formatMoney, titleCase } from '../lib/format'
-import type { Booking } from '../types'
+import type { Booking, WaitlistEntry } from '../types'
 
 type Tab = 'upcoming' | 'past' | 'cancelled'
 
@@ -35,7 +35,34 @@ export function MyBookingsPage() {
   const [busy, setBusy] = useState(false)
   const [showing, setShowing] = useState<Booking | null>(null)
   const [downloading, setDownloading] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState<WaitlistEntry[]>([])
+  const [leaving, setLeaving] = useState<string | null>(null)
   const toast = useToast()
+
+  // Your waitlist places load quietly: bookings still show if this fails.
+  useEffect(() => {
+    const ctrl = new AbortController()
+    waitlistApi
+      .mine(ctrl.signal)
+      .then((list) => setWaiting(Array.isArray(list) ? list.filter((w) => w && w.event) : []))
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [reload])
+
+  const leaveWaitlist = async (w: WaitlistEntry) => {
+    if (leaving) return
+    setLeaving(w.eventId)
+    try {
+      await waitlistApi.leave(w.eventId)
+      setWaiting((list) => list.filter((x) => x.eventId !== w.eventId))
+      toast.info(`You've left the waitlist for ${w.event.name}.`)
+    } catch (err) {
+      toast.error(errorMessage(err))
+      refresh()
+    } finally {
+      setLeaving(null)
+    }
+  }
 
   const addToCalendar = async (b: Booking) => {
     if (downloading) return
@@ -95,6 +122,28 @@ export function MyBookingsPage() {
         action={<Link to="/" className="btn-secondary">Browse events</Link>}
       />
 
+      {waiting.length > 0 && (
+        <section aria-labelledby="waitlist-heading" className="card mb-6 p-5">
+          <h2 id="waitlist-heading" className="font-semibold text-slate-900">Waitlist</h2>
+          <p className="mt-1 text-sm text-slate-600">These events are sold out. We'll tell you as soon as seats free up.</p>
+          <ul className="mt-4 divide-y divide-slate-100">
+            {waiting.map((w) => (
+              <li key={w.eventId} className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-slate-900">{w.event.name}</p>
+                  <p className="text-xs text-slate-500">{formatDateTime(w.event.dateTime)} · {w.event.venue}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Badge tone="indigo">#{w.position} in line</Badge>
+                  <button type="button" className="btn-secondary" disabled={leaving === w.eventId}
+                    onClick={() => leaveWaitlist(w)} aria-label={`Leave the waitlist for ${w.event.name}`}>Leave</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div role="tablist" aria-label="Booking status" className="mb-6 inline-flex rounded-lg bg-slate-100 p-1">
         {tabs.map((t) => (
           <button key={t.key} role="tab" type="button" aria-selected={tab === t.key}
@@ -133,6 +182,11 @@ export function MyBookingsPage() {
                     <p className="mt-1 text-xs text-slate-500">
                       {titleCase(b.event.category)} · Ref {bookingRef(b.id)} · Booked {formatDateTime(b.bookedAt)}{b.cancelledAt ? ` · Cancelled ${formatDateTime(b.cancelledAt)}` : ''}
                     </p>
+                    {b.status === 'CANCELLED' && b.event.cancelledAt && (
+                      <p className="mt-1 text-xs font-medium text-rose-700">
+                        Cancelled by the organiser{b.event.cancellationReason ? `: ${b.event.cancellationReason}` : ''}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-6 border-t border-slate-100 pt-4 sm:justify-end sm:border-0 sm:pt-0">
