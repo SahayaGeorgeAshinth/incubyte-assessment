@@ -13,6 +13,7 @@ import { authenticate, requireRole } from './middleware/auth';
 import { staticSite } from './middleware/staticSite';
 import { RateLimitConfig, rateLimiter, securityHeaders } from './middleware/security';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { REQUEST_ID_HEADER, requestId } from './middleware/requestId';
 import { authRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher, PasswordHasher } from './modules/auth/password';
@@ -66,8 +67,9 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.trustProxy);
+  app.use(requestId());
   app.use(securityHeaders());
-  app.use(cors({ origin: env.corsOrigins }));
+  app.use(cors({ origin: env.corsOrigins, exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use('/api', rateLimiter(deps.rateLimits.api));
   const authLimiter = rateLimiter(deps.rateLimits.auth);
   app.use(
