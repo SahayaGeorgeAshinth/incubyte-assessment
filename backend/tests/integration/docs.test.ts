@@ -54,7 +54,7 @@ describe('API documentation', () => {
         'GET /admin/stats',
         'GET /admin/events/{id}/attendees',
         'POST /admin/email-check',
-      'POST /admin/events/{id}/check-in',
+        'POST /admin/events/{id}/check-in',
         'DELETE /admin/events/{id}/check-in/{bookingId}',
         'GET /admin/tickets/{bookingId}',
       ].sort(),
