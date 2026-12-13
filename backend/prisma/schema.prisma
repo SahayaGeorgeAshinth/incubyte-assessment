@@ -13,14 +13,30 @@ enum Role {
 }
 
 model User {
-  id           String    @id @default(uuid())
+  id           String               @id @default(uuid())
   name         String
-  email        String    @unique
+  email        String               @unique
   passwordHash String
-  role         Role      @default(USER)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  role         Role                 @default(USER)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  /// Bumped on every password change; tokens carrying an older version are rejected.
+  tokenVersion Int                  @default(0)
   bookings     Booking[]
+  resetTokens  PasswordResetToken[]
+}
+
+/// A single-use password reset link. Only a SHA-256 hash of the secret is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 enum EventCategory {
