@@ -43,7 +43,7 @@ export function validateTickets(raw: string | number, event: EventItem, now: num
 }
 
 export function canCancel(booking: Booking, now: number = Date.now()): boolean {
-  return booking.status === 'CONFIRMED' && !hasStarted(booking.event, now)
+  return booking.status === 'CONFIRMED' && !booking.checkedInAt && !hasStarted(booking.event, now)
 }
 
 /** Rounds to 2dp the same way the server stores money. */

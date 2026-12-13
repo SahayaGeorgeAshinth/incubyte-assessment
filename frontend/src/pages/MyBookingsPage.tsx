@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { bookingsApi } from '../api'
 import { errorMessage, saveFile } from '../api/client'
 import { ConfirmDialog } from '../components/Modal'
+import { TicketModal } from '../components/TicketModal'
 import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, SkeletonGrid } from '../components/ui'
 import { DateBlock } from '../components/EventCard'
@@ -32,6 +33,7 @@ export function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('upcoming')
   const [target, setTarget] = useState<Booking | null>(null)
   const [busy, setBusy] = useState(false)
+  const [showing, setShowing] = useState<Booking | null>(null)
   const [downloading, setDownloading] = useState<string | null>(null)
   const toast = useToast()
 
@@ -140,6 +142,10 @@ export function MyBookingsPage() {
                   </div>
                   {b.status === 'CONFIRMED' && (
                     <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button type="button" className="btn-secondary" onClick={() => setShowing(b)}
+                        aria-label={`Show ticket for ${b.event.name}`}>
+                        Ticket
+                      </button>
                       {googleUrl && (
                         <a href={googleUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary"
                           aria-label={`Add ${b.event.name} to Google Calendar`}>
@@ -151,7 +157,7 @@ export function MyBookingsPage() {
                         {downloading === b.id ? 'Saving…' : 'Add to calendar'}
                       </button>
                       <button type="button" className="btn-secondary" disabled={!cancellable}
-                        title={cancellable ? undefined : 'Bookings can only be cancelled before the event starts'}
+                        title={cancellable ? undefined : b.checkedInAt ? 'You have been checked in, so this booking can no longer be cancelled' : 'Bookings can only be cancelled before the event starts'}
                         onClick={() => setTarget(b)} aria-label={`Cancel booking for ${b.event.name}`}>
                         Cancel
                       </button>
@@ -164,6 +170,7 @@ export function MyBookingsPage() {
         </ul>
       )}
 
+      <TicketModal booking={showing} onClose={() => setShowing(null)} />
       <ConfirmDialog
         open={!!target}
         title="Cancel this booking?"

@@ -4,7 +4,7 @@ import { errorMessage, saveFile } from '../api/client'
 import { formatDateTime } from '../lib/format'
 import type { AttendeeList, EventItem } from '../types'
 import { Modal } from './Modal'
-import { Spinner } from './ui'
+import { Badge, Spinner } from './ui'
 
 interface Props {
   event: EventItem | null
@@ -57,12 +57,13 @@ function AttendeesDialog({ event, onClose }: { event: EventItem; onClose: () => 
       ) : (
         <>
           <p className="mb-3 text-sm text-slate-600">
-            {data.totalTickets} ticket{data.totalTickets === 1 ? '' : 's'} across {count} booking{count === 1 ? '' : 's'}
+            {`${data.totalTickets} ticket${data.totalTickets === 1 ? '' : 's'} across ${count} booking${count === 1 ? '' : 's'}`}
+            {typeof data.checkedInTickets === 'number' && ` · ${data.checkedInTickets} checked in`}
           </p>
           <div className="max-h-80 overflow-auto rounded-lg border border-slate-200">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500">
-                <tr><th className="px-3 py-2">Name</th><th className="px-3 py-2">Email</th><th className="px-3 py-2 text-right">Tickets</th><th className="px-3 py-2">Booked</th></tr>
+                <tr><th className="px-3 py-2">Name</th><th className="px-3 py-2">Email</th><th className="px-3 py-2 text-right">Tickets</th><th className="px-3 py-2">Booked</th><th className="px-3 py-2">Door</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.attendees.map((a) => (
@@ -71,6 +72,7 @@ function AttendeesDialog({ event, onClose }: { event: EventItem; onClose: () => 
                     <td className="px-3 py-2 text-slate-600">{a.email}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{a.tickets}</td>
                     <td className="px-3 py-2 text-slate-600">{formatDateTime(a.bookedAt)}</td>
+                    <td className="px-3 py-2">{a.checkedInAt ? <span title={formatDateTime(a.checkedInAt)}><Badge tone="green" dot>Checked in</Badge></span> : <span className="text-slate-500">Not yet</span>}</td>
                   </tr>
                 ))}
               </tbody>
