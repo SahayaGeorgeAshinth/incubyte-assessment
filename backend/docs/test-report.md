@@ -1,14 +1,14 @@
 # Backend test report
 
-Generated 2026-12-13T12:47Z with `npm run test:coverage` against PostgreSQL 16.
+Generated 2026-12-13T13:25Z with `npm run test:coverage` against PostgreSQL 16.
 
 ```
-Statements   : 98.12% ( 996/1015 )
-Branches     : 90.11% ( 310/344 )
-Functions    : 99.19% ( 245/247 )
-Lines        : 98.56% ( 892/905 )
-Test Suites: 28 passed, 28 total
-Tests:       345 passed, 345 total
+Statements   : 97.99% ( 1024/1045 )
+Branches     : 91.26% ( 324/355 )
+Functions    : 98.44% ( 253/257 )
+Lines        : 98.6% ( 917/930 )
+Test Suites: 29 passed, 29 total
+Tests:       353 passed, 353 total
 ```
 
 ## Test cases
@@ -195,7 +195,7 @@ PASS tests/integration/promo-codes.test.ts
     ✓ validates {"code":"TOOMUCH","percentOff":101}
     ✓ validates {"code":"HALF","percentOff":12.5}
     ✓ validates {"code":"NONE","percentOff":10,"maxUses":0}
-    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T12:46:58.849Z"}
+    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T13:24:46.977Z"}
     ✓ refuses a code for an unknown event
     ✓ switches a code off, after which it no longer works
     ✓ is for admins only
@@ -209,13 +209,6 @@ PASS tests/integration/promo-codes.test.ts
     ✓ gives the last use of a code to exactly one of two people booking at once
     ✓ replays a retried booking with the same code, and refuses the key for a different code
     ✓ counts discounted totals as revenue on the sales dashboard
-PASS tests/integration/concurrency.test.ts
-  seat inventory under concurrent load
-    ✓ never oversells when many users request different ticket counts at once
-    ✓ sells out exactly when demand exceeds supply by single tickets
-    ✓ keeps the invariant when bookings and cancellations interleave
-    ✓ keeps the invariant when an admin adds seats during a booking rush
-    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/cancel-event.test.ts
   POST /api/events/:id/cancel
     ✓ cancels the event and every confirmed booking, and returns the seats
@@ -267,6 +260,13 @@ PASS tests/integration/auth.test.ts
     ✓ rejects an expired token
     ✓ rejects an unsigned (alg "none") token
     ✓ rejects a valid token whose user no longer exists
+PASS tests/integration/concurrency.test.ts
+  seat inventory under concurrent load
+    ✓ never oversells when many users request different ticket counts at once
+    ✓ sells out exactly when demand exceeds supply by single tickets
+    ✓ keeps the invariant when bookings and cancellations interleave
+    ✓ keeps the invariant when an admin adds seats during a booking rush
+    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/idempotency.test.ts
   Idempotent booking (Idempotency-Key header)
     ✓ replays the original booking when the same key is sent again, without taking more seats
@@ -317,14 +317,6 @@ PASS tests/integration/stats.test.ts
     ✓ aggregates totals across all events and counts only future ones as upcoming
     ✓ reports zero occupancy for an event with no capacity instead of dividing by zero
     ✓ orders events by date, soonest first
-PASS tests/integration/attendees.test.ts
-  GET /api/admin/events/:id/attendees
-    ✓ lists confirmed bookings in booking order with the ticket total
-    ✓ returns an empty list for an event nobody has booked
-    ✓ exports a CSV that is safe to open in a spreadsheet
-    ✓ rejects an unknown format with 400
-    ✓ returns 404 for an unknown event
-    ✓ is for admins only
 PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password
     ✓ changes the password and returns a fresh token for the current session
@@ -336,6 +328,14 @@ PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password for protected demo accounts
     ✓ refuses with 403 for an account listed in PROTECTED_ACCOUNTS and keeps the old password
     ✓ still lets accounts that are not listed change their password
+PASS tests/integration/attendees.test.ts
+  GET /api/admin/events/:id/attendees
+    ✓ lists confirmed bookings in booking order with the ticket total
+    ✓ returns an empty list for an event nobody has booked
+    ✓ exports a CSV that is safe to open in a spreadsheet
+    ✓ rejects an unknown format with 400
+    ✓ returns 404 for an unknown event
+    ✓ is for admins only
 PASS tests/integration/calendar.test.ts
   GET /api/bookings/:id/calendar.ics
     ✓ downloads the booking as an iCalendar file named after the event code
@@ -378,15 +378,6 @@ PASS tests/integration/static.test.ts
     ✓ returns 404 for a missing asset instead of the HTML shell
   without a static directory
     ✓ does not serve anything outside /api
-PASS tests/unit/errorHandler.test.ts
-  errorHandler
-    ✓ maps HttpErrors to their status and message
-    ✓ hides unexpected errors behind a generic 500
-    ✓ rejects oversized bodies with 413
-    with request IDs
-      ✓ tells the user the request ID on an unexpected error so support can find it
-      ✓ logs the unexpected error once, with the request ID, method and path
-      ✓ does not log expected HTTP errors
 PASS tests/unit/requestId.test.ts
   requestId middleware
     ✓ gives every response a fresh request ID when the client sends none
@@ -396,9 +387,56 @@ PASS tests/unit/requestId.test.ts
     ✓ replaces an unsafe incoming ID (markup) with a fresh one
     ✓ replaces an unsafe incoming ID (spaces) with a fresh one
     ✓ replaces an unsafe incoming ID (empty) with a fresh one
+PASS tests/unit/errorHandler.test.ts
+  errorHandler
+    ✓ maps HttpErrors to their status and message
+    ✓ hides unexpected errors behind a generic 500
+    ✓ rejects oversized bodies with 413
+    with request IDs
+      ✓ tells the user the request ID on an unexpected error so support can find it
+      ✓ logs the unexpected error once, with the request ID, method and path
+      ✓ does not log expected HTTP errors
+PASS tests/unit/email.test.ts
+  BrevoEmailSender
+    ✓ sends a plain-text email through Brevo's API with the key in a header
+    ✓ fails with the status when Brevo refuses, without repeating the key
+  EmailResetNotifier
+    ✓ emails the reset link and says it really delivers email
+  EmailNotifier
+    ✓ emails a notice as it is written
+  notifiersFromConfig
+    ✓ logs instead of emailing when no email service is configured
+    ✓ emails when Brevo is configured
 PASS tests/unit/auth.service.test.ts
   AuthService.login
     ✓ still runs a password comparison for unknown emails, so response time does not reveal which emails exist
+PASS tests/unit/env.test.ts
+  env
+    ✓ refuses to start without a JWT secret
+    ✓ refuses a JWT secret shorter than 32 characters
+    ✓ parses a comma-separated list of CORS origins
+    ✓ defaults the port to 4000
+    ✓ parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default
+    ✓ has no email service unless BREVO_API_KEY and EMAIL_FROM are both set
+    ✓ refuses to start with only half of the email settings
+PASS tests/unit/shutdown.test.ts
+  graceful shutdown
+    ✓ stops taking requests, lets open ones finish, then closes the database and exits cleanly
+    ✓ ignores a second signal while already shutting down
+    ✓ gives up and exits with an error if open requests do not finish in time
+    ✓ still closes the database and exits with an error if the server fails to close
+    ✓ exits with an error if the database fails to disconnect
+PASS tests/unit/csv.test.ts
+  toCsv
+    ✓ writes a header row and one CRLF-terminated row per record
+    ✓ quotes fields containing commas, quotes or line breaks, doubling inner quotes
+    ✓ neutralises "=SUM(A1)" so spreadsheets do not run it as a formula
+    ✓ neutralises "+1" so spreadsheets do not run it as a formula
+    ✓ neutralises "-1" so spreadsheets do not run it as a formula
+    ✓ neutralises "@cmd" so spreadsheets do not run it as a formula
+    ✓ neutralises "\tx" so spreadsheets do not run it as a formula
+    ✓ neutralises "\rx" so spreadsheets do not run it as a formula
+    ✓ leaves ordinary negative numbers alone when they are numbers, not text
 PASS tests/unit/calendar.test.ts
   escapeIcsText
     ✓ escapes backslashes, semicolons, commas and newlines as RFC 5545 requires
@@ -411,36 +449,11 @@ PASS tests/unit/calendar.test.ts
     ✓ marks a cancelled booking as cancelled
     ✓ escapes user-entered text so it cannot inject calendar properties
     ✓ says "1 ticket" in the singular
-PASS tests/unit/env.test.ts
-  env
-    ✓ refuses to start without a JWT secret
-    ✓ refuses a JWT secret shorter than 32 characters
-    ✓ parses a comma-separated list of CORS origins
-    ✓ defaults the port to 4000
-    ✓ parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default
-PASS tests/unit/shutdown.test.ts
-  graceful shutdown
-    ✓ stops taking requests, lets open ones finish, then closes the database and exits cleanly
-    ✓ ignores a second signal while already shutting down
-    ✓ gives up and exits with an error if open requests do not finish in time
-    ✓ still closes the database and exits with an error if the server fails to close
-    ✓ exits with an error if the database fails to disconnect
 PASS tests/unit/requireRole.test.ts
   requireRole
     ✓ lets an admin through
     ✓ forbids a regular user
     ✓ rejects an unauthenticated request
-PASS tests/unit/csv.test.ts
-  toCsv
-    ✓ writes a header row and one CRLF-terminated row per record
-    ✓ quotes fields containing commas, quotes or line breaks, doubling inner quotes
-    ✓ neutralises "=SUM(A1)" so spreadsheets do not run it as a formula
-    ✓ neutralises "+1" so spreadsheets do not run it as a formula
-    ✓ neutralises "-1" so spreadsheets do not run it as a formula
-    ✓ neutralises "@cmd" so spreadsheets do not run it as a formula
-    ✓ neutralises "\tx" so spreadsheets do not run it as a formula
-    ✓ neutralises "\rx" so spreadsheets do not run it as a formula
-    ✓ leaves ordinary negative numbers alone when they are numbers, not text
 PASS tests/unit/noticeDate.test.ts
   formatNoticeDate
     ✓ reads like a date a person would write, in UTC
@@ -448,8 +461,8 @@ PASS tests/unit/noticeDate.test.ts
     ✓ does not depend on the server time zone
  src                        |     100 |      100 |     100 |     100 |                   
   app.ts                    |     100 |      100 |     100 |     100 |                   
- src/config                 |     100 |    69.23 |     100 |     100 |                   
-  env.ts                    |     100 |    69.23 |     100 |     100 | 30-46,55,66       
+ src/config                 |     100 |    85.29 |     100 |     100 |                   
+  env.ts                    |     100 |    85.29 |     100 |     100 | 30-35,39,55,77    
  src/docs                   |     100 |      100 |     100 |     100 |                   
   openapi.ts                |     100 |      100 |     100 |     100 |                   
  src/errors                 |     100 |       50 |     100 |     100 |                   
@@ -487,7 +500,8 @@ PASS tests/unit/noticeDate.test.ts
   event.routes.ts           |     100 |      100 |     100 |     100 |                   
   event.schemas.ts          |     100 |    92.85 |     100 |     100 | 78                
   event.service.ts          |   97.93 |    94.87 |     100 |   97.53 | 88-89             
- src/modules/notifications  |    90.9 |      100 |   83.33 |    87.5 |                   
+ src/modules/notifications  |   91.42 |       75 |      80 |   96.55 |                   
+  email.ts                  |   91.66 |    66.66 |   77.77 |     100 | 33                
   noticeDate.ts             |     100 |      100 |     100 |     100 |                   
   notifier.ts               |   85.71 |      100 |      80 |   83.33 | 18                
  src/modules/promo          |   93.81 |     82.5 |   95.65 |   95.12 |                   

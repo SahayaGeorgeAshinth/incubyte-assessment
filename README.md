@@ -74,13 +74,13 @@ Each of these was built test first (a `test: ... (red)` commit, then `feat: ... 
   older links; a reset signs out every existing session. The answer is the same `202` whether or not the email
   exists, and the link is sent without waiting, so neither the reply nor its timing reveals who has an account.
   Both routes are rate limited.
-- **How the link is delivered:** no email service is connected, so the default `LogResetNotifier` writes the link
-  to the server log (`[password-reset] Reset link for ...`). On Render that is the service's Logs tab; locally it is
-  the backend terminal. Links point to `APP_URL`, then Render's `RENDER_EXTERNAL_URL`, then the first
-  `CORS_ORIGIN`. Because it can't reach an inbox, the log notifier sets `deliversEmail: false`, and the
-  forgot-password answer then says `emailDelivery: false` with a plain "no reset link will arrive" message, so the
-  site never promises an email it can't send. To send real email, implement `PasswordResetNotifier` with
-  `deliversEmail: true`. The waitlist copy likewise says seats go back on sale rather than promising a message.
+- **How the link is delivered:** set `BREVO_API_KEY` and `EMAIL_FROM` (a sender address verified in Brevo) and
+  reset links, event cancellation notices and waitlist "seats are free" notices are emailed through Brevo's API
+  (`backend/src/modules/notifications/email.ts`). Without those settings the `LogResetNotifier` writes the link to
+  the server log (`[password-reset] Reset link for ...`; on Render that is the Logs tab), `deliversEmail` is
+  `false`, and the forgot-password answer says `emailDelivery: false` with a plain "no reset link will arrive"
+  message, so the site never promises an email it can't send. Setting only one of the two stops the server at
+  startup. Links point to `APP_URL`, then Render's `RENDER_EXTERNAL_URL`, then the first `CORS_ORIGIN`.
 
 ### Change password and signing out other devices
 
@@ -285,14 +285,14 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 345 tests, real Postgres
+cd backend && createdb booking_test && npm test        # 353 tests, real Postgres
 cd frontend && npm test                                 # 211 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 345 | 98.12% | 90.11% | 99.19% | 98.56% |
+| Backend | 353 | 97.99% | 91.26% | 98.44% | 98.6% |
 | Frontend | 211 | 93% | 86.71% | 93.19% | 96.32% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
@@ -353,7 +353,7 @@ The choices that shape the app are written up as short decision records in [docs
 
 **What I'd do with more time**
 
-- Send password reset links and event notices through a real email provider; today they are written to the server log.
+- Send email from a domain of our own (SPF and DKIM set up) rather than a single verified address, and add HTML templates.
 - Move the session token from `localStorage` to an httpOnly cookie with CSRF protection, and add refresh tokens.
 - Add browser end-to-end tests (for example Playwright) to CI alongside the unit and integration suites.
 - Deliver notifications from a background job queue instead of in-process, so a slow mail server can never delay a request.
