@@ -5,11 +5,14 @@ export interface FieldError { path: string; message: string }
 export class ApiError extends Error {
   readonly status: number
   readonly details: FieldError[]
-  constructor(status: number, message: string, details: FieldError[] = []) {
+  /** The server's request ID, so a user can quote it when reporting an unexpected error. */
+  readonly requestId?: string
+  constructor(status: number, message: string, details: FieldError[] = [], requestId?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.details = details
+    this.requestId = requestId
   }
 }
 
@@ -71,14 +74,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const { res, token } = await send(path, options, 'application/json')
   if (res.status === 204) return undefined as T
   const data = parseJson(await res.text())
-  if (!res.ok) throw toApiError(res.status, data, token)
+  if (!res.ok) throw toApiError(res, data, token)
   return data as T
 }
 
 /** Fetches a file (calendar, CSV) with the session token, for a save-as download. */
 export async function download(path: string, signal?: AbortSignal): Promise<Blob> {
   const { res, token } = await send(path, { signal }, '*/*')
-  if (!res.ok) throw toApiError(res.status, parseJson(await res.text()), token)
+  if (!res.ok) throw toApiError(res, parseJson(await res.text()), token)
   return res.blob()
 }
 
@@ -94,8 +97,9 @@ export function saveFile(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-function toApiError(status: number, data: unknown, token: string | null): ApiError {
-  const payload = (data ?? {}) as { error?: unknown; message?: unknown; details?: unknown }
+function toApiError(res: Response, data: unknown, token: string | null): ApiError {
+  const { status } = res
+  const payload = (data ?? {}) as { error?: unknown; message?: unknown; details?: unknown; requestId?: unknown }
   const message =
     (typeof payload.error === 'string' && payload.error) ||
     (typeof payload.message === 'string' && payload.message) ||
@@ -104,11 +108,15 @@ function toApiError(status: number, data: unknown, token: string | null): ApiErr
   const details = Array.isArray(payload.details) ? (payload.details as FieldError[]) : []
   // Only an authenticated call that is rejected means the session is dead; a failed login is not.
   if (status === 401 && token) onUnauthorized()
-  return new ApiError(status, message, details)
+  const requestId = (typeof payload.requestId === 'string' && payload.requestId) || res.headers.get('X-Request-Id') || undefined
+  return new ApiError(status, message, details, requestId)
 }
 
 export function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message
+  if (err instanceof ApiError) {
+    // Server faults get a reference the user can quote; errors they can fix themselves stay clean.
+    return err.status >= 500 && err.requestId ? `${err.message} (reference ${err.requestId})` : err.message
+  }
   if (err instanceof Error && err.message) return err.message
   return 'Something went wrong. Please try again.'
 }
