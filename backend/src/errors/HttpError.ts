@@ -48,3 +48,10 @@ export class ConflictError extends HttpError {
     super(409, message);
   }
 }
+
+/** The request is well-formed but conflicts with how its idempotency key was first used. */
+export class UnprocessableEntityError extends HttpError {
+  constructor(message: string) {
+    super(422, message);
+  }
+}
