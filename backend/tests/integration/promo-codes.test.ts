@@ -84,6 +84,10 @@ describe('admin promo codes', () => {
       { code: 'OLD', percentOff: 10, expiresAt: new Date(Date.now() - DAY).toISOString() },
       'Expiry must be in the future',
     ],
+    [
+      { code: 'FEB30', percentOff: 10, expiresAt: '2030-02-30T23:59:00Z' },
+      'Expiry must be a valid ISO 8601 date',
+    ],
   ])('validates %j', async (body, message) => {
     const res = await createCode(body);
     expect(res.status).toBe(400);
