@@ -368,9 +368,9 @@ export const openApiDocument = {
         tags: ['Auth'],
         summary: 'Request a password reset link (same answer whether or not the account exists)',
         description:
-          'Sends a single-use link that expires in 30 minutes. Until an email service is connected, the link is ' +
-          'written to the server log and the answer says so, with `emailDelivery: false`, instead of claiming an ' +
-          'email was sent.',
+          'Sends a single-use link that expires in 30 minutes. It is emailed through Brevo when the server has ' +
+          '`BREVO_API_KEY` and `EMAIL_FROM` (`emailDelivery: true`). Otherwise the link is written to the server ' +
+          'log and the answer says so, with `emailDelivery: false`, instead of claiming an email was sent.',
         security: [],
         requestBody: {
           required: true,
@@ -520,7 +520,7 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
-          409: error('Event code already exists, or the event was cancelled'),
+          409: error('Event code already exists, or the event was cancelled or has already started'),
         },
       },
       delete: {
@@ -565,7 +565,10 @@ export const openApiDocument = {
       post: {
         tags: ['Events'],
         summary:
-          'Cancel an upcoming event (admin): cancels its bookings, releases seats and tells guests and waitlist',
+          'Cancel an upcoming event (admin): cancels its bookings, releases seats and clears the waitlist',
+        description:
+          'Guests and people on the waitlist each get a notice, emailed through Brevo when email is set up and ' +
+          'written to the server log otherwise.',
         requestBody: {
           required: false,
           content: json({
@@ -597,7 +600,11 @@ export const openApiDocument = {
       parameters: [idParam('Event')],
       post: {
         tags: ['Bookings'],
-        summary: 'Join the waitlist of a sold-out event; you are told when seats free up',
+        summary: 'Join the waitlist of a sold-out event',
+        description:
+          'When seats free up, everyone waiting is taken off the list and the seats go to whoever books first. ' +
+          'Each person gets a notice, emailed through Brevo when email is set up and written to the server log ' +
+          'otherwise.',
         responses: {
           200: {
             description: 'Already on the waitlist; your current place',

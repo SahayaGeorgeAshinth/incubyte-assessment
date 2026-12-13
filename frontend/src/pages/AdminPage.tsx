@@ -154,7 +154,7 @@ export function AdminPage() {
                           <>
                             <button type="button" className="btn-ghost px-3" onClick={() => setCheckInFor(e)} aria-label={`Check in guests for ${e.name}`}>Check-in</button>
                             <button type="button" className="btn-ghost px-3" disabled={past} onClick={() => setSeatsFor(e)} aria-label={`Add seats to ${e.name}`}>+ Seats</button>
-                            <button type="button" className="btn-ghost px-3" onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
+                            <button type="button" className="btn-ghost px-3" disabled={past} onClick={() => { setEditing(e); setFormOpen(true) }} aria-label={`Edit ${e.name}`}>Edit</button>
                             {!past && <button type="button" className="btn-ghost px-3 text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setCancelling(e)} aria-label={`Cancel ${e.name}`}>Cancel</button>}
                           </>
                         )}

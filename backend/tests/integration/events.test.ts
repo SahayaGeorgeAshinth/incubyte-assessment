@@ -254,6 +254,26 @@ describe('PUT /api/events/:id', () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([
+    ['its seats', { seatsAvailable: 500 }],
+    ['its price', { price: 1 }],
+    ['its date, moving it back into the future', { dateTime: daysFromNow(2) }],
+  ])('refuses to change %s once the event has started, and changes nothing', async (_label, change) => {
+    const started = new Date(Date.now() - 60_000);
+    const event = await insertEvent({ seatsAvailable: 10, price: 25, dateTime: started });
+
+    const res = await request(app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send(change);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('Cannot edit an event that has already started');
+    const saved = await testDb.event.findUniqueOrThrow({ where: { id: event.id } });
+    expect(saved).toMatchObject({ seatsAvailable: 10, dateTime: started });
+    expect(Number(saved.price)).toBe(25);
+  });
+
   it('returns 404 for an unknown event', async () => {
     const res = await request(app)
       .put('/api/events/00000000-0000-0000-0000-000000000000')

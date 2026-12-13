@@ -59,7 +59,8 @@ case-insensitively.
 - `GET /api/events/:id` -> 200 `Event` | 404.
 - `POST /api/events` (admin) `{ code, name, venue, category, dateTime, price, seatsAvailable }` -> 201 `Event`.
   dateTime must be in the future, price >= 0, seatsAvailable integer >= 0.
-- `PUT /api/events/:id` (admin) any subset of the create fields -> 200 `Event`. 409 on duplicate code.
+- `PUT /api/events/:id` (admin) any subset of the create fields -> 200 `Event`. 409 on duplicate code, or once the
+  event has started (a started event can no longer be edited).
 - `DELETE /api/events/:id` (admin) -> 204. 409 if it has confirmed bookings for an upcoming event.
 - `POST /api/events/:id/add-seats` (admin) `{ seats }` integer 1..100000 -> 200 `Event`.
   409 if the event has started or the total would pass 1,000,000 seats.
@@ -77,6 +78,8 @@ case-insensitively.
 - `GET /api/waitlist/me` -> 200 `[{ eventId, position, joinedAt, event }]` for upcoming events.
 - When seats come back (a cancellation, added seats or an edit that raises seats), everyone waiting is notified in
   join order and the waitlist is cleared; seats go to whoever books first.
+- Notices (event cancelled, seats free) go through a `Notifier`: the `EmailNotifier` (Brevo) when `BREVO_API_KEY` and
+  `EMAIL_FROM` are set, otherwise the `LogNotifier`, which writes each notice to the server log.
 
 ## Bookings (protected)
 - `POST /api/events/:id/book` `{ tickets, promoCode? }` integer >= 1 (max 10 per booking) -> 201 `Booking`.
