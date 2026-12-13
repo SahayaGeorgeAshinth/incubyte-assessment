@@ -97,6 +97,21 @@ describe('admin', () => {
     expect(screen.getByRole('button', { name: 'Add seats to Old One' })).toBeDisabled()
   })
 
+  it('does not offer to edit an event that has already started', async () => {
+    signIn(admin)
+    mockApi({
+      ...asAdmin,
+      'GET /events/search?includePast=true': { body: [
+        makeEvent({ name: 'Upcoming One' }),
+        makeEvent({ name: 'Old One', dateTime: new Date(Date.now() - DAY).toISOString() }),
+      ] },
+    })
+    renderApp('/admin')
+    await userEvent.click(await screen.findByLabelText('Show past events'))
+    expect(screen.getByRole('button', { name: 'Edit Upcoming One' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Edit Old One' })).toBeDisabled()
+  })
+
   it('creates an event with validation and server errors', async () => {
     signIn(admin)
     const created: unknown[] = []
