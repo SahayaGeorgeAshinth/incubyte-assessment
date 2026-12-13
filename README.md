@@ -10,8 +10,13 @@ dashboard. Seat inventory is race-safe: concurrent requests can never oversell a
 
 **https://tickethive-sl09.onrender.com/login**
 
-Reviewer login: `admin@example.com` (an admin account, so it can see both the user screens and the admin
-screens). You can also register a normal user. The demo runs on Render's free plan, which sleeps when idle, so the
+| Reviewer login | |
+| --- | --- |
+| Email | `admin@example.com` |
+| Password | `YOUR-PASSWORD-HERE` |
+
+This is an admin account, so it can see both the user screens and the admin screens..
+You can also register a normal user. The demo runs on Render's free plan, which sleeps when idle, so the
 first load can take about a minute.
 
 | Layer | Stack |
