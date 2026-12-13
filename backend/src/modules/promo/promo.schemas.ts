@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_TICKETS_PER_BOOKING } from '../bookings/booking.schemas';
+import { isValidDate } from '../events/event.schemas';
 
 const CODE = /^[A-Z0-9_-]{3,32}$/;
 const CODE_MESSAGE = 'Code must be 3-32 letters, digits, "-" or "_"';
@@ -23,7 +24,7 @@ export const createPromoCodeSchema = z.object({
     .nullish(),
   expiresAt: z
     .string({ error: 'Expiry must be a date' })
-    .refine((v) => !Number.isNaN(Date.parse(v)), 'Expiry must be a valid ISO 8601 date')
+    .refine(isValidDate, 'Expiry must be a valid ISO 8601 date')
     .transform((v) => new Date(v))
     .refine((d) => d.getTime() > Date.now(), 'Expiry must be in the future')
     .nullish(),

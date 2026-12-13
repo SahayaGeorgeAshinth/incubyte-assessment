@@ -127,6 +127,8 @@ describe('POST /api/events', () => {
     ['price as a string', { price: '10' }, 'price'],
     ['fractional seats', { seatsAvailable: 10.5 }, 'seatsAvailable'],
     ['negative seats', { seatsAvailable: -5 }, 'seatsAvailable'],
+    ['a day that does not exist (30 February)', { dateTime: '2030-02-30T10:00:00Z' }, 'dateTime'],
+    ['a day that does not exist (31 April)', { dateTime: '2030-04-31T18:30:00.000+05:30' }, 'dateTime'],
   ])('rejects %s with 400', async (_label, overrides, field) => {
     const res = await createEvent(overrides);
 
@@ -475,6 +477,16 @@ describe('GET /api/events/search', () => {
     const res = await search({ name: 'opera' });
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
+  });
+
+  it.each([
+    ['from', '2030-02-30'],
+    ['to', '2030-04-31'],
+  ])('rejects a "%s" date that does not exist on the calendar (%s) with 400', async (field, value) => {
+    const res = await search({ [field]: value });
+
+    expect(res.status).toBe(400);
+    expect(res.body.details).toEqual(expect.arrayContaining([expect.objectContaining({ path: field })]));
   });
 
   it('ignores empty filter values, as sent by an untouched search form', async () => {

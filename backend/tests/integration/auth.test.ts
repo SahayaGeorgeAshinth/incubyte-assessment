@@ -74,6 +74,8 @@ describe('POST /api/auth/register', () => {
     ['password without a digit', { name: 'A', email: 'a@b.co', password: 'Passwordonly' }, 'password'],
     ['password without a letter', { name: 'A', email: 'a@b.co', password: '1234567890' }, 'password'],
     ['password over 72 chars', { name: 'A', email: 'a@b.co', password: 'a1'.repeat(37) }, 'password'],
+    // 42 characters but 82 bytes: bcrypt would ignore everything past byte 72.
+    ['password over 72 bytes', { name: 'A', email: 'a@b.co', password: 'a1' + 'é'.repeat(40) }, 'password'],
     ['non-string password', { name: 'A', email: 'a@b.co', password: 12345678 }, 'password'],
   ])('rejects %s with 400 and points at the field', async (_label, body, field) => {
     const res = await request(app).post('/api/auth/register').send(body);

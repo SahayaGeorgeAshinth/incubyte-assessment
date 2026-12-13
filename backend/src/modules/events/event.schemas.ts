@@ -6,7 +6,19 @@ export const MAX_SEATS_PER_REQUEST = 100_000;
 export const MAX_SEATS = 1_000_000;
 const CATEGORIES = Object.values(EventCategory) as [EventCategory, ...EventCategory[]];
 
-const isValidDate = (value: string) => !Number.isNaN(Date.parse(value));
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/** True when "YYYY-MM-DD" names a real day; Date.parse would roll 30 February over to March. */
+const isRealCalendarDay = (value: string) => {
+  const match = CALENDAR_DATE.exec(value);
+  if (!match) return true;
+  const [year, month, day] = match.slice(1).map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth;
+};
+
+/** A parseable date whose calendar day really exists. */
+export const isValidDate = (value: string) => !Number.isNaN(Date.parse(value)) && isRealCalendarDay(value);
 const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
 
 /** Accepts any casing ("concert", "Concert") and normalises to the enum value. */

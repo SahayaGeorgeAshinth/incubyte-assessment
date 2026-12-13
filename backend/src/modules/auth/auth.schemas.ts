@@ -12,6 +12,10 @@ const newPassword = z
   .string({ error: 'Password is required' })
   .min(8, 'Password must be at least 8 characters')
   .max(72, 'Password must be at most 72 characters')
+  .refine(
+    (value) => Buffer.byteLength(value, 'utf8') <= 72,
+    'Password is too long: accented letters and emoji count as more than one character',
+  )
   .regex(/[A-Za-z]/, 'Password must contain at least one letter')
   .regex(/\d/, 'Password must contain at least one digit');
 
