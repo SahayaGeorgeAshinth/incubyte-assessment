@@ -18,13 +18,14 @@ import { authRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher, PasswordHasher } from './modules/auth/password';
 import { TokenService } from './modules/auth/token.service';
-import { LogResetNotifier, PasswordResetNotifier } from './modules/auth/passwordReset.notifier';
+import { PasswordResetNotifier } from './modules/auth/passwordReset.notifier';
 import { PasswordResetService } from './modules/auth/passwordReset.service';
 import { bookingRouter, eventBookingRouter } from './modules/bookings/booking.routes';
 import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
 import { EventService } from './modules/events/event.service';
-import { LogNotifier, Notifier } from './modules/notifications/notifier';
+import { notifiersFromConfig } from './modules/notifications/email';
+import { Notifier } from './modules/notifications/notifier';
 import { eventWaitlistRouter, waitlistRouter } from './modules/waitlist/waitlist.routes';
 import { WaitlistService } from './modules/waitlist/waitlist.service';
 import { eventPromoRouter, promoAdminRouter } from './modules/promo/promo.routes';
@@ -35,9 +36,9 @@ export interface AppDependencies {
   hasher: PasswordHasher;
   tokens: TokenService;
   rateLimits: RateLimitConfig;
-  /** Delivers password reset links (logged until an email service is connected). */
+  /** Delivers password reset links: emailed when Brevo is configured, otherwise logged. */
   resetNotifier: PasswordResetNotifier;
-  /** Tells guests about cancelled events and freed seats (logged until email is connected). */
+  /** Tells guests about cancelled events and freed seats: emailed when Brevo is configured, otherwise logged. */
   notifier: Notifier;
   /** Public website URL that reset links point to. */
   appUrl: string;
@@ -55,8 +56,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     hasher: new BcryptPasswordHasher(),
     tokens: new TokenService(),
     rateLimits: env.rateLimits,
-    resetNotifier: new LogResetNotifier(),
-    notifier: new LogNotifier(),
+    ...notifiersFromConfig(env.email),
     appUrl: env.appUrl,
     staticDir: env.staticDir,
     ...overrides,
