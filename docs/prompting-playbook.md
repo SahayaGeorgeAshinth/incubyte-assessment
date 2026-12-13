@@ -1,6 +1,6 @@
 # Prompting playbook
 
-This is a write-up of how I directed the AI on this project. It isn't the chat history: the full, unedited
+This is a write-up of how I directed the AI on this project. It isn't the chat history: the full
 transcripts are in [`prompts/`](../prompts/). Quotes below are copied exactly, typos included, from the project
 chat ([`prompts/project-chat-messages.json`](../prompts/project-chat-messages.json)) or, for the opening goal,
 from the project's goal field.

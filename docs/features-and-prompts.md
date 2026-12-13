@@ -1,6 +1,6 @@
 # Features and prompts
 
-One page with everything TicketHive does and the prompts I gave the AI to build it. The full, unedited chat
+One page with everything TicketHive does and the prompts I gave the AI to build it. The full chat
 transcripts are in [`prompts/`](../prompts/), and [prompting-playbook.md](prompting-playbook.md) explains the
 rules behind each prompt. Live demo: https://tickethive-sl09.onrender.com
 
