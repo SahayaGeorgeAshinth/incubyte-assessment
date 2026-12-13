@@ -5,6 +5,7 @@ import { resetDb, testDb } from '../helpers/db';
 import { bearer, createAdmin, registerUser, TestUser } from '../helpers/auth';
 import { insertEvent } from '../helpers/events';
 import { insertBooking } from '../helpers/bookings';
+import { formatNoticeDate } from '../../src/modules/notifications/noticeDate';
 
 class CapturingNotifier implements Notifier {
   sent: Notice[] = [];
@@ -83,8 +84,9 @@ describe('POST /api/events/:id/cancel', () => {
       subject: 'Rain Fest has been cancelled',
     });
     expect(notifier.sent[0].body).toContain('Storm warning');
+    expect(notifier.sent[0].body).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     expect(notifier.sent[0].body).toContain(
-      `The organiser cancelled Rain Fest (${event.code}), which was due on ${event.dateTime.toISOString()}.`,
+      `The organiser cancelled Rain Fest (${event.code}), which was due on ${formatNoticeDate(event.dateTime)}.`,
     );
   });
 

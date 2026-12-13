@@ -2,6 +2,7 @@ import { Event, Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../errors/HttpError';
 import { Notice, Notifier, sendAll } from '../notifications/notifier';
 import { WaitlistService } from '../waitlist/waitlist.service';
+import { formatNoticeDate } from '../notifications/noticeDate';
 import { CreateEventInput, MAX_SEATS, SearchEventsQuery, UpdateEventInput } from './event.schemas';
 
 /** Escapes LIKE wildcards so user input like "%" or "_" matches literally. */
@@ -204,6 +205,6 @@ function cancellationNotice(
   return {
     to: { name: person.name, email: person.email },
     subject: `${event.name} has been cancelled`,
-    body: `The organiser cancelled ${event.name} (${event.code}), which was due on ${event.dateTime.toISOString()}.${reason} ${outcome}`,
+    body: `The organiser cancelled ${event.name} (${event.code}), which was due on ${formatNoticeDate(event.dateTime)}.${reason} ${outcome}`,
   };
 }

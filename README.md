@@ -277,14 +277,14 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 335 tests, real Postgres
+cd backend && createdb booking_test && npm test        # 338 tests, real Postgres
 cd frontend && npm test                                 # 190 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 335 | 98.08% | 90.11% | 99.17% | 98.53% |
+| Backend | 338 | 98.09% | 90.11% | 99.18% | 98.54% |
 | Frontend | 190 | 90.45% | 84.42% | 90.24% | 93.99% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
