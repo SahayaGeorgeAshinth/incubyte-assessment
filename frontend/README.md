@@ -14,7 +14,7 @@ npm run dev                 # http://localhost:5173
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on port 5173 |
-| `npm test` | Vitest + Testing Library (210 tests) |
+| `npm test` | Vitest + Testing Library (211 tests) |
 | `npm run coverage` | Tests with V8 coverage (~94% lines) |
 | `npm run typecheck` | `tsc -b` |
 | `npm run build` | Type-check and production build to `dist/` |

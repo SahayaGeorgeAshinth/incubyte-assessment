@@ -1,14 +1,14 @@
 # Backend test report
 
-Generated 2026-12-13T11:54Z with `npm run test:coverage` against PostgreSQL 16.
+Generated 2026-12-13T12:47Z with `npm run test:coverage` against PostgreSQL 16.
 
 ```
-Statements   : 98.12% ( 992/1011 )
-Branches     : 90.05% ( 308/342 )
-Functions    : 99.18% ( 244/246 )
-Lines        : 98.55% ( 888/901 )
+Statements   : 98.12% ( 996/1015 )
+Branches     : 90.11% ( 310/344 )
+Functions    : 99.19% ( 245/247 )
+Lines        : 98.56% ( 892/905 )
 Test Suites: 28 passed, 28 total
-Tests:       344 passed, 344 total
+Tests:       345 passed, 345 total
 ```
 
 ## Test cases
@@ -195,7 +195,7 @@ PASS tests/integration/promo-codes.test.ts
     ✓ validates {"code":"TOOMUCH","percentOff":101}
     ✓ validates {"code":"HALF","percentOff":12.5}
     ✓ validates {"code":"NONE","percentOff":10,"maxUses":0}
-    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T11:54:02.808Z"}
+    ✓ validates {"code":"OLD","percentOff":10,"expiresAt":"2026-12-12T12:46:58.849Z"}
     ✓ refuses a code for an unknown event
     ✓ switches a code off, after which it no longer works
     ✓ is for admins only
@@ -209,19 +209,13 @@ PASS tests/integration/promo-codes.test.ts
     ✓ gives the last use of a code to exactly one of two people booking at once
     ✓ replays a retried booking with the same code, and refuses the key for a different code
     ✓ counts discounted totals as revenue on the sales dashboard
-PASS tests/integration/idempotency.test.ts
-  Idempotent booking (Idempotency-Key header)
-    ✓ replays the original booking when the same key is sent again, without taking more seats
-    ✓ treats different keys as different bookings
-    ✓ scopes keys to the user, so two people can use the same key independently
-    ✓ rejects reusing a key for a different request with 422 and changes nothing
-    ✓ books exactly once when many identical requests race
-    ✓ does not remember a key when the booking failed, so the same key can succeed later
-    ✓ replays the booking in its current state, even after it was cancelled
-    ✓ rejects a key that is empty with 400
-    ✓ rejects a key that is too long with 400
-    ✓ rejects a key that is full of unsafe characters with 400
-    ✓ still books normally without a key
+PASS tests/integration/concurrency.test.ts
+  seat inventory under concurrent load
+    ✓ never oversells when many users request different ticket counts at once
+    ✓ sells out exactly when demand exceeds supply by single tickets
+    ✓ keeps the invariant when bookings and cancellations interleave
+    ✓ keeps the invariant when an admin adds seats during a booking rush
+    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/cancel-event.test.ts
   POST /api/events/:id/cancel
     ✓ cancels the event and every confirmed booking, and returns the seats
@@ -239,13 +233,6 @@ PASS tests/integration/cancel-event.test.ts
     ✓ is not counted as upcoming on the sales dashboard
   cancelling while people are booking
     ✓ never leaves a confirmed booking on a cancelled event
-PASS tests/integration/concurrency.test.ts
-  seat inventory under concurrent load
-    ✓ never oversells when many users request different ticket counts at once
-    ✓ sells out exactly when demand exceeds supply by single tickets
-    ✓ keeps the invariant when bookings and cancellations interleave
-    ✓ keeps the invariant when an admin adds seats during a booking rush
-    ✓ lets only one of many concurrent cancels of the same booking return seats
 PASS tests/integration/auth.test.ts
   POST /api/auth/register
     ✓ creates a USER account and returns a token without exposing the password hash
@@ -280,8 +267,22 @@ PASS tests/integration/auth.test.ts
     ✓ rejects an expired token
     ✓ rejects an unsigned (alg "none") token
     ✓ rejects a valid token whose user no longer exists
+PASS tests/integration/idempotency.test.ts
+  Idempotent booking (Idempotency-Key header)
+    ✓ replays the original booking when the same key is sent again, without taking more seats
+    ✓ treats different keys as different bookings
+    ✓ scopes keys to the user, so two people can use the same key independently
+    ✓ rejects reusing a key for a different request with 422 and changes nothing
+    ✓ books exactly once when many identical requests race
+    ✓ does not remember a key when the booking failed, so the same key can succeed later
+    ✓ replays the booking in its current state, even after it was cancelled
+    ✓ rejects a key that is empty with 400
+    ✓ rejects a key that is too long with 400
+    ✓ rejects a key that is full of unsafe characters with 400
+    ✓ still books normally without a key
 PASS tests/integration/password-reset.test.ts
   POST /api/auth/forgot-password
+    ✓ says plainly that no email will arrive when email is not switched on
     ✓ sends a single-use reset link for a known email and answers generically
     ✓ gives the same answer for an unknown email and sends nothing, so accounts cannot be discovered
     ✓ stores only a hash of the token, never the token itself
@@ -299,14 +300,6 @@ PASS tests/integration/password-reset.test.ts
   reset link delivery
     ✓ still answers 202 when delivery fails, and logs the failure without the link
     ✓ the default notifier writes the link to the server log
-PASS tests/integration/attendees.test.ts
-  GET /api/admin/events/:id/attendees
-    ✓ lists confirmed bookings in booking order with the ticket total
-    ✓ returns an empty list for an event nobody has booked
-    ✓ exports a CSV that is safe to open in a spreadsheet
-    ✓ rejects an unknown format with 400
-    ✓ returns 404 for an unknown event
-    ✓ is for admins only
 PASS tests/integration/ticket-limit.test.ts
   Per-person ticket limit for one event
     ✓ is 10 tickets
@@ -324,6 +317,14 @@ PASS tests/integration/stats.test.ts
     ✓ aggregates totals across all events and counts only future ones as upcoming
     ✓ reports zero occupancy for an event with no capacity instead of dividing by zero
     ✓ orders events by date, soonest first
+PASS tests/integration/attendees.test.ts
+  GET /api/admin/events/:id/attendees
+    ✓ lists confirmed bookings in booking order with the ticket total
+    ✓ returns an empty list for an event nobody has booked
+    ✓ exports a CSV that is safe to open in a spreadsheet
+    ✓ rejects an unknown format with 400
+    ✓ returns 404 for an unknown event
+    ✓ is for admins only
 PASS tests/integration/change-password.test.ts
   POST /api/auth/change-password
     ✓ changes the password and returns a fresh token for the current session
@@ -377,15 +378,6 @@ PASS tests/integration/static.test.ts
     ✓ returns 404 for a missing asset instead of the HTML shell
   without a static directory
     ✓ does not serve anything outside /api
-PASS tests/unit/requestId.test.ts
-  requestId middleware
-    ✓ gives every response a fresh request ID when the client sends none
-    ✓ makes the ID available to later handlers
-    ✓ keeps a safe ID sent by a proxy or client so logs can be joined up
-    ✓ replaces an unsafe incoming ID (too long) with a fresh one
-    ✓ replaces an unsafe incoming ID (markup) with a fresh one
-    ✓ replaces an unsafe incoming ID (spaces) with a fresh one
-    ✓ replaces an unsafe incoming ID (empty) with a fresh one
 PASS tests/unit/errorHandler.test.ts
   errorHandler
     ✓ maps HttpErrors to their status and message
@@ -395,16 +387,18 @@ PASS tests/unit/errorHandler.test.ts
       ✓ tells the user the request ID on an unexpected error so support can find it
       ✓ logs the unexpected error once, with the request ID, method and path
       ✓ does not log expected HTTP errors
+PASS tests/unit/requestId.test.ts
+  requestId middleware
+    ✓ gives every response a fresh request ID when the client sends none
+    ✓ makes the ID available to later handlers
+    ✓ keeps a safe ID sent by a proxy or client so logs can be joined up
+    ✓ replaces an unsafe incoming ID (too long) with a fresh one
+    ✓ replaces an unsafe incoming ID (markup) with a fresh one
+    ✓ replaces an unsafe incoming ID (spaces) with a fresh one
+    ✓ replaces an unsafe incoming ID (empty) with a fresh one
 PASS tests/unit/auth.service.test.ts
   AuthService.login
     ✓ still runs a password comparison for unknown emails, so response time does not reveal which emails exist
-PASS tests/unit/env.test.ts
-  env
-    ✓ refuses to start without a JWT secret
-    ✓ refuses a JWT secret shorter than 32 characters
-    ✓ parses a comma-separated list of CORS origins
-    ✓ defaults the port to 4000
-    ✓ parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default
 PASS tests/unit/calendar.test.ts
   escapeIcsText
     ✓ escapes backslashes, semicolons, commas and newlines as RFC 5545 requires
@@ -417,17 +411,13 @@ PASS tests/unit/calendar.test.ts
     ✓ marks a cancelled booking as cancelled
     ✓ escapes user-entered text so it cannot inject calendar properties
     ✓ says "1 ticket" in the singular
-PASS tests/unit/csv.test.ts
-  toCsv
-    ✓ writes a header row and one CRLF-terminated row per record
-    ✓ quotes fields containing commas, quotes or line breaks, doubling inner quotes
-    ✓ neutralises "=SUM(A1)" so spreadsheets do not run it as a formula
-    ✓ neutralises "+1" so spreadsheets do not run it as a formula
-    ✓ neutralises "-1" so spreadsheets do not run it as a formula
-    ✓ neutralises "@cmd" so spreadsheets do not run it as a formula
-    ✓ neutralises "\tx" so spreadsheets do not run it as a formula
-    ✓ neutralises "\rx" so spreadsheets do not run it as a formula
-    ✓ leaves ordinary negative numbers alone when they are numbers, not text
+PASS tests/unit/env.test.ts
+  env
+    ✓ refuses to start without a JWT secret
+    ✓ refuses a JWT secret shorter than 32 characters
+    ✓ parses a comma-separated list of CORS origins
+    ✓ defaults the port to 4000
+    ✓ parses PROTECTED_ACCOUNTS as a lower-cased email list, empty by default
 PASS tests/unit/shutdown.test.ts
   graceful shutdown
     ✓ stops taking requests, lets open ones finish, then closes the database and exits cleanly
@@ -440,9 +430,75 @@ PASS tests/unit/requireRole.test.ts
     ✓ lets an admin through
     ✓ forbids a regular user
     ✓ rejects an unauthenticated request
+PASS tests/unit/csv.test.ts
+  toCsv
+    ✓ writes a header row and one CRLF-terminated row per record
+    ✓ quotes fields containing commas, quotes or line breaks, doubling inner quotes
+    ✓ neutralises "=SUM(A1)" so spreadsheets do not run it as a formula
+    ✓ neutralises "+1" so spreadsheets do not run it as a formula
+    ✓ neutralises "-1" so spreadsheets do not run it as a formula
+    ✓ neutralises "@cmd" so spreadsheets do not run it as a formula
+    ✓ neutralises "\tx" so spreadsheets do not run it as a formula
+    ✓ neutralises "\rx" so spreadsheets do not run it as a formula
+    ✓ leaves ordinary negative numbers alone when they are numbers, not text
 PASS tests/unit/noticeDate.test.ts
   formatNoticeDate
     ✓ reads like a date a person would write, in UTC
     ✓ uses a 24-hour clock with leading zeros
     ✓ does not depend on the server time zone
+ src                        |     100 |      100 |     100 |     100 |                   
+  app.ts                    |     100 |      100 |     100 |     100 |                   
+ src/config                 |     100 |    69.23 |     100 |     100 |                   
+  env.ts                    |     100 |    69.23 |     100 |     100 | 30-46,55,66       
+ src/docs                   |     100 |      100 |     100 |     100 |                   
+  openapi.ts                |     100 |      100 |     100 |     100 |                   
+ src/errors                 |     100 |       50 |     100 |     100 |                   
+  HttpError.ts              |     100 |       50 |     100 |     100 | 35                
+ src/lib                    |   96.77 |    66.66 |     100 |     100 |                   
+  prisma.ts                 |     100 |      100 |     100 |     100 |                   
+  shutdown.ts               |   96.55 |    66.66 |     100 |     100 | 33                
+ src/middleware             |   95.45 |    89.65 |     100 |   96.29 |                   
+  auth.ts                   |   96.66 |     90.9 |     100 |     100 | 46                
+  errorHandler.ts           |   88.88 |    85.71 |     100 |      88 | 25-28             
+  requestId.ts              |     100 |      100 |     100 |     100 |                   
+  security.ts               |     100 |      100 |     100 |     100 |                   
+  staticSite.ts             |     100 |      100 |     100 |     100 |                   
+ src/modules/admin          |     100 |    98.33 |     100 |     100 |                   
+  admin.routes.ts           |     100 |      100 |     100 |     100 |                   
+  attendees.service.ts      |     100 |      100 |     100 |     100 |                   
+  checkIn.service.ts        |     100 |    97.29 |     100 |     100 | 127               
+  stats.service.ts          |     100 |      100 |     100 |     100 |                   
+ src/modules/auth           |   98.27 |    88.46 |     100 |   98.21 |                   
+  auth.routes.ts            |     100 |      100 |     100 |     100 |                   
+  auth.schemas.ts           |     100 |      100 |     100 |     100 |                   
+  auth.service.ts           |   97.14 |      100 |     100 |   96.96 | 45                
+  password.ts               |     100 |    66.66 |     100 |     100 | 10                
+  passwordReset.notifier.ts |     100 |      100 |     100 |     100 |                   
+  passwordReset.service.ts  |     100 |      100 |     100 |     100 |                   
+  token.service.ts          |    90.9 |       60 |     100 |    90.9 | 27                
+ src/modules/bookings       |   99.33 |    93.54 |     100 |     100 |                   
+  booking.dto.ts            |     100 |      100 |     100 |     100 |                   
+  booking.routes.ts         |     100 |      100 |     100 |     100 |                   
+  booking.schemas.ts        |     100 |    83.33 |     100 |     100 | 20                
+  booking.service.ts        |   98.76 |    93.02 |     100 |     100 | 35,62,149         
+  calendar.ts               |     100 |      100 |     100 |     100 |                   
+ src/modules/events         |   98.78 |    94.54 |     100 |   98.61 |                   
+  event.dto.ts              |     100 |      100 |     100 |     100 |                   
+  event.routes.ts           |     100 |      100 |     100 |     100 |                   
+  event.schemas.ts          |     100 |    92.85 |     100 |     100 | 78                
+  event.service.ts          |   97.93 |    94.87 |     100 |   97.53 | 88-89             
+ src/modules/notifications  |    90.9 |      100 |   83.33 |    87.5 |                   
+  noticeDate.ts             |     100 |      100 |     100 |     100 |                   
+  notifier.ts               |   85.71 |      100 |      80 |   83.33 | 18                
+ src/modules/promo          |   93.81 |     82.5 |   95.65 |   95.12 |                   
+  promo.routes.ts           |     100 |      100 |     100 |     100 |                   
+  promo.schemas.ts          |     100 |       50 |     100 |     100 | 37                
+  promo.service.ts          |   89.65 |    82.35 |      90 |   91.48 | 24,52,71-72       
+ src/modules/waitlist       |   97.33 |     92.3 |     100 |   98.41 |                   
+  waitlist.routes.ts        |     100 |      100 |     100 |     100 |                   
+  waitlist.service.ts       |   96.22 |    91.66 |     100 |   97.67 | 96                
+ src/utils                  |     100 |       90 |     100 |     100 |                   
+  asyncHandler.ts           |     100 |      100 |     100 |     100 |                   
+  csv.ts                    |     100 |      100 |     100 |     100 |                   
+  validation.ts             |     100 |       80 |     100 |     100 | 9                 
 ```
