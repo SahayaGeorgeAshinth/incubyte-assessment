@@ -80,6 +80,8 @@ model Booking {
   status         BookingStatus @default(CONFIRMED)
   bookedAt       DateTime      @default(now())
   cancelledAt    DateTime?
+  /// Set when an admin checks the guest in at the door; a checked-in booking cannot be cancelled.
+  checkedInAt    DateTime?
   /// Client-chosen key that makes retries of the same booking request safe (unique per user).
   idempotencyKey String?
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)

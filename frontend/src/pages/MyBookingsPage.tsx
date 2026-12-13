@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { bookingsApi } from '../api'
 import { errorMessage, saveFile } from '../api/client'
 import { ConfirmDialog } from '../components/Modal'
+import { TicketModal } from '../components/TicketModal'
 import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorState, PageHeader, SkeletonGrid } from '../components/ui'
 import { DateBlock } from '../components/EventCard'
 import { IconPin } from '../components/icons'
 import { canCancel, hasStarted } from '../lib/events'
+import { bookingRef, googleCalendarUrl } from '../lib/calendar'
 import { formatDateTime, formatMoney, titleCase } from '../lib/format'
 import type { Booking } from '../types'
 
@@ -31,6 +33,7 @@ export function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('upcoming')
   const [target, setTarget] = useState<Booking | null>(null)
   const [busy, setBusy] = useState(false)
+  const [showing, setShowing] = useState<Booking | null>(null)
   const [downloading, setDownloading] = useState<string | null>(null)
   const toast = useToast()
 
@@ -116,6 +119,7 @@ export function MyBookingsPage() {
         <ul className="space-y-3" role="tabpanel">
           {list.map((b) => {
             const cancellable = canCancel(b)
+            const googleUrl = googleCalendarUrl(b)
             return (
               <li key={b.id} className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 gap-4">
@@ -127,7 +131,7 @@ export function MyBookingsPage() {
                     </div>
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600"><IconPin size={15} className="shrink-0 text-slate-400" /><span className="truncate">{b.event.venue}</span></p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {titleCase(b.event.category)} · Ref {b.id.slice(0, 8).toUpperCase()} · Booked {formatDateTime(b.bookedAt)}{b.cancelledAt ? ` · Cancelled ${formatDateTime(b.cancelledAt)}` : ''}
+                      {titleCase(b.event.category)} · Ref {bookingRef(b.id)} · Booked {formatDateTime(b.bookedAt)}{b.cancelledAt ? ` · Cancelled ${formatDateTime(b.cancelledAt)}` : ''}
                     </p>
                   </div>
                 </div>
@@ -137,17 +141,27 @@ export function MyBookingsPage() {
                     <p className="text-xs text-slate-500">{b.tickets} ticket{b.tickets === 1 ? '' : 's'}</p>
                   </div>
                   {b.status === 'CONFIRMED' && (
-                    <button type="button" className="btn-secondary" disabled={downloading === b.id}
-                      onClick={() => addToCalendar(b)} aria-label={`Add ${b.event.name} to calendar`}>
-                      {downloading === b.id ? 'Saving…' : 'Add to calendar'}
-                    </button>
-                  )}
-                  {b.status === 'CONFIRMED' && (
-                    <button type="button" className="btn-secondary" disabled={!cancellable}
-                      title={cancellable ? undefined : 'Bookings can only be cancelled before the event starts'}
-                      onClick={() => setTarget(b)} aria-label={`Cancel booking for ${b.event.name}`}>
-                      Cancel
-                    </button>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button type="button" className="btn-secondary" onClick={() => setShowing(b)}
+                        aria-label={`Show ticket for ${b.event.name}`}>
+                        Ticket
+                      </button>
+                      {googleUrl && (
+                        <a href={googleUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary"
+                          aria-label={`Add ${b.event.name} to Google Calendar`}>
+                          Google Calendar
+                        </a>
+                      )}
+                      <button type="button" className="btn-secondary" disabled={downloading === b.id}
+                        onClick={() => addToCalendar(b)} aria-label={`Add ${b.event.name} to calendar`}>
+                        {downloading === b.id ? 'Saving…' : 'Add to calendar'}
+                      </button>
+                      <button type="button" className="btn-secondary" disabled={!cancellable}
+                        title={cancellable ? undefined : b.checkedInAt ? 'You have been checked in, so this booking can no longer be cancelled' : 'Bookings can only be cancelled before the event starts'}
+                        onClick={() => setTarget(b)} aria-label={`Cancel booking for ${b.event.name}`}>
+                        Cancel
+                      </button>
+                    </div>
                   )}
                 </div>
               </li>
@@ -156,6 +170,7 @@ export function MyBookingsPage() {
         </ul>
       )}
 
+      <TicketModal booking={showing} onClose={() => setShowing(null)} />
       <ConfirmDialog
         open={!!target}
         title="Cancel this booking?"

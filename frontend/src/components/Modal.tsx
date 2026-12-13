@@ -30,7 +30,10 @@ export function Modal({ open, title, onClose, children, busy = false, size = 'md
     // Hide the page behind the dialog from keyboard and screen readers.
     const app = document.getElementById('root')
     app?.setAttribute('inert', '')
-    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea, button')
+    // An element marked data-autofocus wins over the first field or button in the dialog.
+    const first =
+      panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel.current?.querySelector<HTMLElement>('input, select, textarea, button')
     first?.focus()
 
     const onKey = (e: KeyboardEvent) => {

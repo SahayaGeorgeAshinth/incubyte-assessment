@@ -8,11 +8,14 @@ export interface Attendee {
   email: string;
   tickets: number;
   bookedAt: string;
+  checkedInAt: string | null;
 }
 
 export interface AttendeeList {
   event: { id: string; code: string; name: string; dateTime: string };
   totalTickets: number;
+  /** Tickets on bookings that have been checked in at the door. */
+  checkedInTickets: number;
   attendees: Attendee[];
 }
 
@@ -31,12 +34,14 @@ export class AttendeesService {
     return {
       event: { id: event.id, code: event.code, name: event.name, dateTime: event.dateTime.toISOString() },
       totalTickets: bookings.reduce((sum, b) => sum + b.tickets, 0),
+      checkedInTickets: bookings.reduce((sum, b) => sum + (b.checkedInAt ? b.tickets : 0), 0),
       attendees: bookings.map((b) => ({
         bookingId: b.id,
         name: b.user.name,
         email: b.user.email,
         tickets: b.tickets,
         bookedAt: b.bookedAt.toISOString(),
+        checkedInAt: b.checkedInAt ? b.checkedInAt.toISOString() : null,
       })),
     };
   }
@@ -44,6 +49,6 @@ export class AttendeesService {
 
 export const attendeesToCsv = (list: AttendeeList): string =>
   toCsv(
-    ['Booking ID', 'Name', 'Email', 'Tickets', 'Booked at'],
-    list.attendees.map((a) => [a.bookingId, a.name, a.email, a.tickets, a.bookedAt]),
+    ['Booking ID', 'Name', 'Email', 'Tickets', 'Booked at', 'Checked in at'],
+    list.attendees.map((a) => [a.bookingId, a.name, a.email, a.tickets, a.bookedAt, a.checkedInAt ?? '']),
   );

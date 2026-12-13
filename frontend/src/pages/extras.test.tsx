@@ -105,6 +105,34 @@ describe('add to calendar', () => {
     await userEvent.click(await screen.findByRole('tab', { name: /Cancelled/ }))
     expect(screen.getByText('Changed Mind')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /to calendar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Google Calendar/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('add to Google Calendar', () => {
+  it('links an upcoming booking to a prefilled Google Calendar event in a new tab', async () => {
+    signIn()
+    const b = makeBooking({ event: makeEvent({ name: 'Future Fest', venue: 'Expo Grounds' }) })
+    mockApi({ ...me, 'GET /bookings/me': { body: [b] } })
+    renderApp('/bookings')
+    const link = await screen.findByRole('link', { name: 'Add Future Fest to Google Calendar' })
+    const url = new URL(link.getAttribute('href')!)
+    expect(url.origin + url.pathname).toBe('https://calendar.google.com/calendar/render')
+    expect(url.searchParams.get('text')).toBe('Future Fest')
+    expect(url.searchParams.get('location')).toBe('Expo Grounds')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.getAttribute('rel')?.split(' ')).toEqual(expect.arrayContaining(['noopener', 'noreferrer']))
+    expect(screen.getByRole('button', { name: 'Add Future Fest to calendar' })).toBeInTheDocument()
+  })
+
+  it('is not offered for a booking whose event has already happened', async () => {
+    signIn()
+    const b = makeBooking({ event: makeEvent({ name: 'Old Gig', dateTime: new Date(Date.now() - 86_400_000).toISOString() }) })
+    mockApi({ ...me, 'GET /bookings/me': { body: [b] } })
+    renderApp('/bookings')
+    await userEvent.click(await screen.findByRole('tab', { name: /Past/ }))
+    expect(await screen.findByText('Old Gig')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Google Calendar/ })).not.toBeInTheDocument()
   })
 })
 

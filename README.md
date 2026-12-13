@@ -39,7 +39,8 @@ first load can take about a minute.
   limit, CHECK constraints in the database, constant-time login errors, non-root Docker image.
 - **Interactive API docs** at `/api/docs`, generated from an OpenAPI 3 document that a test validates and keeps in
   sync with every route.
-- **Duplicate-proof booking, password reset, calendar files and attendee exports.** See
+- **QR e-tickets with door check-in, Google Calendar links, duplicate-proof booking, password reset, calendar
+  files and attendee exports.** See
   [Advanced features](#advanced-features) below for what each one does and why it is there.
 - **Thorough edge cases**: duplicate and case-insensitive event codes, whole-number ticket limits, past events,
   owner-only and once-only cancellation, inverted search ranges, LIKE wildcard escaping, demoted admins losing
@@ -102,6 +103,37 @@ Each of these was built test first (a `test: ... (red)` commit, then `feat: ... 
   splitting characters, CRLF endings, a stable UID so re-importing updates the same entry, and `STATUS:CANCELLED`
   for cancelled bookings. Events have no end time, so the entry assumes two hours. Only the booking's owner can
   download it.
+
+### Add to Google Calendar
+
+- **What:** a "Google Calendar" link beside "Add to calendar" on each upcoming confirmed booking.
+- **Why:** most people use Google Calendar, and one click is easier than downloading and importing a file.
+- **How:** the link opens Google Calendar's own "create event" page, prefilled with the event name, venue, a
+  two-hour slot in UTC (the same length as the .ics file) and the ticket count, code, total and booking reference.
+  It needs no Google sign-in, API key or server call, and nothing is saved until the user presses Save in Google.
+  Every field is URL-encoded, so names with `&`, `#`, `%`, accents or line breaks arrive intact. It is not shown
+  for cancelled bookings, events that have started, or an unreadable date. It opens in a new tab with
+  `rel="noopener noreferrer"`.
+
+### QR e-tickets and door check-in
+
+- **What:** a "Ticket" button on each confirmed booking shows an e-ticket with a QR code, the 8-character
+  reference, seats, venue and, once used, the check-in time. Admins get a "Check-in" button per event that opens
+  the door screen. Served by `POST /admin/events/:id/check-in` and `DELETE /admin/events/:id/check-in/:bookingId`.
+- **Why:** a booking system is only finished when guests can get in, and organisers need to know a ticket can't be
+  used twice.
+- **How:** the QR code holds `TICKETHIVE:<booking id>` and is drawn in the browser as an SVG, so the code never
+  leaves the page. The door screen accepts the QR text, the bare booking id or the reference, and works with
+  handheld scanners that type the code and press Enter: the box clears and refocuses after each guest, and a
+  refused code stays selected so it can be corrected.
+  - A ticket checks in exactly once. The check-in is one conditional `UPDATE ... WHERE checkedInAt IS NULL`, so
+    simultaneous scans let a guest in once, and a second scan shows when the ticket was first used.
+  - Refused with a clear message: cancelled bookings, a ticket for another event (named), a reference shared by
+    two bookings, codes that aren't TicketHive tickets, and scans more than 24 hours after the event starts.
+  - A checked-in booking can't be cancelled, so its seats are never resold; a cancel and a scan that arrive
+    together can't both succeed. A mistaken check-in can be undone.
+  - The door screen keeps a running "x of y tickets checked in" count, and the attendee list and its CSV show
+    who has arrived.
 
 ### Attendee list with CSV export (admin)
 
@@ -168,15 +200,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 234 tests, real Postgres
-cd frontend && npm test                                 # 140 tests
+cd backend && createdb booking_test && npm test        # 264 tests, real Postgres
+cd frontend && npm test                                 # 165 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 234 | 99.18% | 91.07% | 100% | 99.46% |
-| Frontend | 140 | 90.28% | 84.35% | 89.01% | 93.87% |
+| Backend | 264 | 99.26% | 90.82% | 100% | 99.51% |
+| Frontend | 165 | 90.6% | 84.4% | 89.09% | 94.1% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker
@@ -203,6 +235,8 @@ Full reference: Swagger UI at `/api/docs` or [backend/docs/api.md](backend/docs/
 | GET | `/bookings/:id/calendar.ics` | booking owner |
 | GET | `/admin/stats` | admin |
 | GET | `/admin/events/:id/attendees` (`?format=csv`) | admin |
+| POST | `/admin/events/:id/check-in` | admin |
+| DELETE | `/admin/events/:id/check-in/:bookingId` | admin |
 
 Errors are always `{ "error": "message", "details"?: [{ "path", "message" }] }` with 400, 401, 403, 404, 409,
 413, 422, 429 or 500.

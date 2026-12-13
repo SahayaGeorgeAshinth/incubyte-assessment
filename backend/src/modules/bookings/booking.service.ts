@@ -10,6 +10,8 @@ import { MAX_TICKETS_PER_USER_PER_EVENT } from './booking.schemas';
 
 type Tx = Prisma.TransactionClient;
 
+const CHECKED_IN_CANNOT_CANCEL = 'Cannot cancel a booking that has been checked in';
+
 /** The outcome of a booking request; `replayed` is true when an idempotency key matched an earlier booking. */
 export interface BookingResult {
   booking: BookingWithEvent;
@@ -111,16 +113,21 @@ export class BookingService {
       if (!booking) throw new NotFoundError('Booking not found');
       if (booking.userId !== userId) throw new ForbiddenError('You can only cancel your own bookings');
       if (booking.status === 'CANCELLED') throw new ConflictError('Booking is already cancelled');
+      if (booking.checkedInAt) throw new ConflictError(CHECKED_IN_CANNOT_CANCEL);
       if (booking.event.dateTime <= new Date()) {
         throw new ConflictError('Cannot cancel a booking after the event has started');
       }
 
-      // Conditional on CONFIRMED: of several concurrent cancels, exactly one wins.
+      // Conditional on CONFIRMED and not checked in: of several concurrent cancels, or a
+      // cancel racing a check-in at the door, exactly one wins.
       const cancelled = await tx.booking.updateMany({
-        where: { id: bookingId, status: 'CONFIRMED' },
+        where: { id: bookingId, status: 'CONFIRMED', checkedInAt: null },
         data: { status: 'CANCELLED', cancelledAt: new Date() },
       });
-      if (cancelled.count === 0) throw new ConflictError('Booking is already cancelled');
+      if (cancelled.count === 0) {
+        const now = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
+        throw new ConflictError(now.checkedInAt ? CHECKED_IN_CANNOT_CANCEL : 'Booking is already cancelled');
+      }
 
       await tx.event.update({
         where: { id: booking.eventId },

@@ -105,6 +105,12 @@ export const openApiDocument = {
           status: { type: 'string', enum: ['CONFIRMED', 'CANCELLED'] },
           bookedAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time', nullable: true },
+          checkedInAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            description: 'When the guest was checked in at the door',
+          },
           event: ref('Event'),
         },
       },
@@ -121,6 +127,7 @@ export const openApiDocument = {
             },
           },
           totalTickets: { type: 'integer' },
+          checkedInTickets: { type: 'integer', description: 'Tickets already checked in at the door' },
           attendees: {
             type: 'array',
             items: {
@@ -131,8 +138,35 @@ export const openApiDocument = {
                 email: { type: 'string', format: 'email' },
                 tickets: { type: 'integer' },
                 bookedAt: { type: 'string', format: 'date-time' },
+                checkedInAt: { type: 'string', format: 'date-time', nullable: true },
               },
             },
+          },
+        },
+      },
+      CheckIn: {
+        type: 'object',
+        properties: {
+          result: {
+            type: 'string',
+            enum: ['CHECKED_IN', 'ALREADY_CHECKED_IN', 'NOT_CHECKED_IN'],
+            description:
+              'CHECKED_IN: this scan let the guest in. ALREADY_CHECKED_IN: the ticket was used before, at ticket.checkedInAt. NOT_CHECKED_IN: after an undo.',
+          },
+          ticket: {
+            type: 'object',
+            properties: {
+              bookingId: { type: 'string', format: 'uuid' },
+              ref: { type: 'string', description: 'The 8-character reference printed on the ticket' },
+              name: { type: 'string' },
+              email: { type: 'string', format: 'email' },
+              tickets: { type: 'integer' },
+              checkedInAt: { type: 'string', format: 'date-time', nullable: true },
+            },
+          },
+          totals: {
+            type: 'object',
+            properties: { checkedInTickets: { type: 'integer' }, totalTickets: { type: 'integer' } },
           },
         },
       },
@@ -477,7 +511,7 @@ export const openApiDocument = {
           401: R[401],
           403: error('Not your booking'),
           404: R[404],
-          409: error('Already cancelled or event started'),
+          409: error('Already cancelled, checked in at the door, or event started'),
         },
       },
     },
@@ -520,6 +554,53 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
+        },
+      },
+    },
+    '/admin/events/{id}/check-in': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Admin'],
+        summary: 'Check a guest in at the door with their ticket code (admin)',
+        description:
+          'Accepts the QR text (TICKETHIVE:<booking id>), the bare booking id or the 8-character reference. A ticket is checked in once; a repeat scan returns ALREADY_CHECKED_IN with the first check-in time. Check-in closes 24 hours after the event starts.',
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['code'],
+            properties: { code: { type: 'string', maxLength: 100, example: 'TICKETHIVE:3f2b...' } },
+          }),
+        },
+        responses: {
+          200: { description: 'Checked in, or already checked in', content: json(ref('CheckIn')) },
+          400: error('Empty code or not a TicketHive ticket'),
+          401: R[401],
+          403: R[403],
+          404: error('Unknown event, or no booking for this event matches the code'),
+          409: error('Cancelled booking, ticket for another event, ambiguous reference, or check-in closed'),
+        },
+      },
+    },
+    '/admin/events/{id}/check-in/{bookingId}': {
+      parameters: [
+        idParam('Event'),
+        {
+          name: 'bookingId',
+          in: 'path',
+          required: true,
+          description: 'Booking id',
+          schema: { type: 'string', format: 'uuid' },
+        },
+      ],
+      delete: {
+        tags: ['Admin'],
+        summary: 'Undo a mistaken check-in (admin)',
+        responses: {
+          200: { description: 'No longer checked in', content: json(ref('CheckIn')) },
+          401: R[401],
+          403: R[403],
+          404: error('Unknown event, or the booking is not for this event'),
         },
       },
     },
