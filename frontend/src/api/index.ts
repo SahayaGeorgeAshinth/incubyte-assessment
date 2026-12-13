@@ -1,5 +1,5 @@
 import { download, request } from './client'
-import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, PromoCode, PromoCodeInput, PromoQuote, User, WaitlistEntry, WaitlistPlace } from '../types'
+import type { AdminStats, AttendeeList, AuthResponse, Booking, CheckInResponse, EventCancellation, EventFilters, EventInput, EventItem, PromoCode, PromoCodeInput, PromoQuote, TicketLookup, User, WaitlistEntry, WaitlistPlace } from '../types'
 
 export const authApi = {
   login: (email: string, password: string) =>
@@ -75,6 +75,8 @@ export const adminApi = {
   attendees: (eventId: string, signal?: AbortSignal) =>
     request<AttendeeList>(`/admin/events/${encodeURIComponent(eventId)}/attendees`, { signal }),
   attendeesCsv: (eventId: string) => download(`/admin/events/${encodeURIComponent(eventId)}/attendees?format=csv`),
+  ticket: (bookingId: string, signal?: AbortSignal) =>
+    request<TicketLookup>(`/admin/tickets/${encodeURIComponent(bookingId)}`, { signal }),
   checkIn: (eventId: string, code: string) =>
     request<CheckInResponse>(`/admin/events/${encodeURIComponent(eventId)}/check-in`, { method: 'POST', body: { code } }),
   undoCheckIn: (eventId: string, bookingId: string) =>

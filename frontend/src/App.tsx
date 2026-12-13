@@ -10,6 +10,7 @@ import { StatsPage } from './pages/StatsPage'
 import { EventsPage } from './pages/EventsPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { TicketCheckInPage } from './pages/TicketCheckInPage'
 
 export function AppRoutes() {
   return (
@@ -26,6 +27,7 @@ export function AppRoutes() {
           <Route index element={<EventsPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/check-in/:bookingId" element={<TicketCheckInPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/admin/stats" element={<StatsPage />} />

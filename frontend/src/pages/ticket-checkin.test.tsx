@@ -61,6 +61,22 @@ describe('opening a ticket link from its QR code', () => {
     expect(within(card).getByRole('button', { name: 'Check in 1 guest' })).toBeEnabled()
   })
 
+  it('shows why an undo failed and keeps the guest checked in', async () => {
+    signIn(admin)
+    mockApi({
+      ...asAdmin,
+      [`GET /admin/tickets/${ID}`]: lookup(),
+      'POST /admin/events/ev1/check-in': checked('CHECKED_IN', '2027-03-05T18:02:00.000Z'),
+      [`DELETE /admin/events/ev1/check-in/${ID}`]: { status: 500, body: { error: 'Something went wrong' } },
+    })
+    renderApp(`/check-in/${ID}`)
+    const card = await screen.findByRole('region', { name: 'Ticket 3F2B0C4E' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Check in 3 guests' }))
+    await userEvent.click(await within(card).findByRole('button', { name: 'Undo check-in for Asha Rao' }))
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(within(card).getByRole('status')).toHaveTextContent('Checked in: Asha Rao, 3 tickets')
+  })
+
   it('says when the ticket was already used, and offers no second check-in', async () => {
     signIn(admin)
     mockApi({ ...asAdmin, [`GET /admin/tickets/${ID}`]: lookup({ checkedInAt: '2027-03-05T18:02:00.000Z' }) })

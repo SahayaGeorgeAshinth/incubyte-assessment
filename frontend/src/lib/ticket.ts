@@ -1,10 +1,12 @@
 import QRCode from 'qrcode'
 import type { Booking } from '../types'
 
-/** What a ticket's QR code holds; the door check-in reads exactly this. */
-export const TICKET_CODE_PREFIX = 'TICKETHIVE:'
-
-export const ticketCode = (booking: Pick<Booking, 'id'>): string => `${TICKET_CODE_PREFIX}${booking.id}`
+/**
+ * What a ticket's QR code holds: a link to the door page for this booking. A phone camera
+ * opens it, and a USB scanner types it into the check-in box, which reads the same link.
+ */
+export const ticketLink = (booking: Pick<Booking, 'id'>, origin: string = window.location.origin): string =>
+  `${origin}/check-in/${encodeURIComponent(booking.id)}`
 
 /**
  * The QR code as an SVG data URL: it renders in an <img>, needs no canvas,
