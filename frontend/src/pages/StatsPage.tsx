@@ -76,10 +76,10 @@ export function StatsPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi label="Revenue" value={formatMoney(stats.totals.revenue)} />
-            <Kpi label="Tickets sold" value={stats.totals.ticketsSold} sub={`${stats.totals.seatsAvailable} seats still available`} />
+            <Kpi label="Tickets sold" value={stats.totals.ticketsSold.toLocaleString()} sub={`${stats.totals.seatsAvailable.toLocaleString()} seats still available`} />
             <Kpi label="Occupancy" value={formatPercent(stats.totals.occupancyRate)} />
-            <Kpi label="Upcoming events" value={`${stats.totals.upcomingEvents} of ${stats.totals.events}`} />
-            <Kpi label="Bookings" value={stats.totals.confirmedBookings} sub={`${stats.totals.cancelledBookings} cancelled`} />
+            <Kpi label="Upcoming events" value={`${stats.totals.upcomingEvents.toLocaleString()} of ${stats.totals.events.toLocaleString()}`} />
+            <Kpi label="Bookings" value={stats.totals.confirmedBookings.toLocaleString()} sub={`${stats.totals.cancelledBookings.toLocaleString()} cancelled`} />
           </div>
 
           {stats.events.length === 0 ? (
@@ -111,11 +111,11 @@ export function StatsPage() {
                         <span className="font-mono text-xs text-slate-500">{e.code}</span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDateTime(e.dateTime)}</td>
-                      <td className="px-4 py-3 text-right tabular-nums">{`${e.seatsSold} / ${e.capacity}`}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{`${e.seatsSold.toLocaleString()} / ${e.capacity.toLocaleString()}`}</td>
                       <td className="px-4 py-3"><OccupancyMeter event={e} /></td>
                       <td className="px-4 py-3 text-right tabular-nums text-slate-600">
-                        {e.confirmedBookings}
-                        {e.cancelledBookings > 0 && <span className="text-xs text-slate-400"> (+{e.cancelledBookings} cancelled)</span>}
+                        {e.confirmedBookings.toLocaleString()}
+                        {e.cancelledBookings > 0 && <span className="text-xs text-slate-400"> (+{e.cancelledBookings.toLocaleString()} cancelled)</span>}
                       </td>
                       <td className="px-4 py-3 text-right font-medium tabular-nums">{formatMoney(e.revenue)}</td>
                     </tr>
