@@ -66,6 +66,11 @@ export const openApiDocument = {
         required: ['error'],
         properties: {
           error: { type: 'string' },
+          requestId: {
+            type: 'string',
+            description:
+              'Sent with unexpected (500) errors; matches the X-Request-Id header and the server log',
+          },
           details: {
             type: 'array',
             items: { type: 'object', properties: { path: { type: 'string' }, message: { type: 'string' } } },

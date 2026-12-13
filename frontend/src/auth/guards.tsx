@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
+import { safeRedirect } from './redirect'
 
 export function RequireAuth() {
   const { user } = useAuth()
@@ -24,9 +25,3 @@ export function GuestOnly() {
   return <Outlet />
 }
 
-/** Only allow same-app relative redirects, to avoid open redirects via ?from=. */
-export function safeRedirect(from: unknown): string {
-  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || from.startsWith('/\\')) return '/'
-  if (from.startsWith('/login') || from.startsWith('/register')) return '/'
-  return from
-}

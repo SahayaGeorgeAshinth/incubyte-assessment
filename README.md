@@ -37,6 +37,8 @@ first load can take about a minute.
 - **Security**: bcrypt passwords, HS256-only JWTs, role re-checked on every request, Helmet headers (CSP, HSTS,
   nosniff, frame protection), per-IP rate limiting (strict on login, register and the password routes to slow brute force), body size
   limit, CHECK constraints in the database, constant-time login errors, non-root Docker image.
+- **Operations**: every response carries an `X-Request-Id` that also appears in the server's JSON error logs and in
+  500 responses, and the server shuts down gracefully on deploys so requests in progress finish.
 - **Interactive API docs** at `/api/docs`, generated from an OpenAPI 3 document that a test validates and keeps in
   sync with every route.
 - **Organiser cancellation, waitlists, promo codes, QR e-tickets with door check-in, Google Calendar links,
@@ -275,15 +277,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 319 tests, real Postgres
-cd frontend && npm test                                 # 182 tests
+cd backend && createdb booking_test && npm test        # 335 tests, real Postgres
+cd frontend && npm test                                 # 190 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 319 | 98.3% | 90.34% | 99.13% | 98.69% |
-| Frontend | 182 | 90.29% | 84.14% | 90.02% | 93.96% |
+| Backend | 335 | 98.08% | 90.11% | 99.17% | 98.53% |
+| Frontend | 190 | 90.45% | 84.42% | 90.24% | 93.99% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker
@@ -336,6 +338,20 @@ docker-compose.yml
 
 Design notes for each side: [backend/README.md](backend/README.md#design) and
 [frontend/README.md](frontend/README.md#structure).
+
+## Design decisions and trade-offs
+
+The choices that shape the app are written up as short decision records in [docs/decisions](docs/decisions/README.md): preventing overbooking with one conditional update, idempotency keys, stateless JWTs with a token version, exact decimal money, and request IDs with graceful shutdown. Each one names the alternatives considered and what the choice costs.
+
+**What I'd do with more time**
+
+- Send password reset links and event notices through a real email provider; today they are written to the server log.
+- Move the session token from `localStorage` to an httpOnly cookie with CSRF protection, and add refresh tokens.
+- Add browser end-to-end tests (for example Playwright) to CI alongside the unit and integration suites.
+- Deliver notifications from a background job queue instead of in-process, so a slow mail server can never delay a request.
+- Add metrics and tracing (for example OpenTelemetry) on top of the request IDs.
+- Upgrade Prisma to version 7. `npm audit` flags two advisories in packages that only the Prisma command-line tool loads when it reads its config (not on any request path); the fix is a major version upgrade, which I chose not to rush before the deadline.
+- Clear the remaining `set-state-in-effect` lint warnings by moving data loading into a small fetching hook.
 
 ## Development process
 

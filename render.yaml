@@ -17,7 +17,7 @@ services:
       cd frontend && npm ci --include=dev && VITE_API_URL=/api npm run build &&
       cd ../backend && npm ci --include=dev && npx prisma generate && npm run build
     # Free instances have no pre-deploy step, so migrations and the idempotent seed run on start.
-    startCommand: cd backend && npx prisma migrate deploy && npx prisma db seed && node dist/server.js
+    startCommand: cd backend && npx prisma migrate deploy && npx prisma db seed && exec node dist/server.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION

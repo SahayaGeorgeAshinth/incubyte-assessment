@@ -8,7 +8,11 @@ Every error: `{ "error": string, "details"?: [{ "path": string, "message": strin
 Status codes: 400 validation, 401 missing/invalid token or bad credentials, 403 not admin / not owner,
 404 not found, 409 conflict (duplicate email, duplicate event code, not enough seats, already cancelled,
 event already started, per-person ticket cap, seat cap), 422 Idempotency-Key reused for a different request,
-429 rate limited, 500 unexpected.
+429 rate limited, 500 unexpected (body `{ "error": "Internal server error", "requestId": string }`).
+
+Every response carries an `X-Request-Id` header (readable from the browser). Send your own safe ID
+(letters, digits, `.`, `_`, `-`, up to 64 characters) to have it kept; anything else is replaced with a UUID.
+The same ID appears in the server's JSON error log line.
 
 ## Types
 ```

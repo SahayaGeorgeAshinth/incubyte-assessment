@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isExpired, loadSession, saveSession, SESSION_KEY, tokenExpiry } from './token'
-import { safeRedirect } from './guards'
+import { safeRedirect } from './redirect'
 import { makeToken, user } from '../test/utils'
 
 describe('session storage', () => {
