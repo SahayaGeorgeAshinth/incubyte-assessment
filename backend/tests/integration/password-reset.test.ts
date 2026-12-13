@@ -42,7 +42,10 @@ const login = (email: string, password: string) =>
 
 describe('POST /api/auth/forgot-password', () => {
   it('says plainly that no email will arrive when email is not switched on', async () => {
-    const logOnly = createApp({ resetNotifier: new LogResetNotifier(() => undefined), appUrl: 'https://tickets.example.com' });
+    const logOnly = createApp({
+      resetNotifier: new LogResetNotifier(() => undefined),
+      appUrl: 'https://tickets.example.com',
+    });
     await registerUser(logOnly, { email: 'bob@example.com', password: 'OldPassword1' });
     for (const email of ['bob@example.com', 'nobody@example.com']) {
       const res = await request(logOnly).post('/api/auth/forgot-password').send({ email });
@@ -50,7 +53,6 @@ describe('POST /api/auth/forgot-password', () => {
       expect(res.body).toEqual({ message: NO_EMAIL, emailDelivery: false });
     }
   });
-
 
   it('sends a single-use reset link for a known email and answers generically', async () => {
     const res = await forgot('Alice@Example.com ');
@@ -190,7 +192,10 @@ describe('reset link delivery', () => {
   it('still answers 202 when delivery fails, and logs the failure without the link', async () => {
     const errors: unknown[][] = [];
     const spy = jest.spyOn(console, 'error').mockImplementation((...args) => void errors.push(args));
-    const failing: PasswordResetNotifier = { deliversEmail: true, sendResetLink: () => Promise.reject(new Error('SMTP down')) };
+    const failing: PasswordResetNotifier = {
+      deliversEmail: true,
+      sendResetLink: () => Promise.reject(new Error('SMTP down')),
+    };
     const brokenApp = createApp({ resetNotifier: failing, appUrl: 'https://tickets.example.com' });
 
     const res = await request(brokenApp)

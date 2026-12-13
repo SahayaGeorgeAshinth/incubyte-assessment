@@ -22,6 +22,11 @@ export class PasswordResetService {
     private readonly appUrl: string,
   ) {}
 
+  /** Whether reset links really reach the inbox, or only the server log. */
+  get deliversEmail(): boolean {
+    return this.notifier.deliversEmail;
+  }
+
   /** Always resolves the same way, whether or not the email has an account. */
   async requestReset(email: string): Promise<void> {
     const user = await this.db.user.findUnique({ where: { email } });
