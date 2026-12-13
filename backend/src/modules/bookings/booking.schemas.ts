@@ -13,6 +13,13 @@ export const bookTicketsSchema = z.object({
     .int('Tickets must be a whole number')
     .min(1, 'Tickets must be at least 1')
     .max(MAX_TICKETS_PER_BOOKING, `You can book at most ${MAX_TICKETS_PER_BOOKING} tickets at a time`),
+  /** Optional; any casing, surrounding spaces ignored. A blank code means none. */
+  promoCode: z
+    .string({ error: 'Promo code must be text' })
+    .max(64, 'Promo code is too long')
+    .transform((v) => v.trim().toUpperCase() || undefined)
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{1,100}$/;

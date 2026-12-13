@@ -10,6 +10,9 @@ export interface BookingDto {
   tickets: number;
   unitPrice: number;
   totalPrice: number;
+  /** Amount the promo code took off; 0 without one. */
+  discount: number;
+  promoCode: string | null;
   status: Booking['status'];
   bookedAt: string;
   cancelledAt: string | null;
@@ -24,6 +27,8 @@ export const toBookingDto = (booking: BookingWithEvent): BookingDto => ({
   tickets: booking.tickets,
   unitPrice: booking.unitPrice.toNumber(),
   totalPrice: booking.totalPrice.toNumber(),
+  discount: booking.discount.toNumber(),
+  promoCode: booking.promoCode,
   status: booking.status,
   bookedAt: booking.bookedAt.toISOString(),
   cancelledAt: booking.cancelledAt ? booking.cancelledAt.toISOString() : null,

@@ -4,7 +4,7 @@ import type { Booking, EventItem } from '../types'
 export const MAX_TICKETS_PER_BOOKING = 10
 export const LOW_SEATS_THRESHOLD = 10
 
-export type EventAvailability = 'started' | 'sold-out' | 'low' | 'available'
+export type EventAvailability = 'cancelled' | 'started' | 'sold-out' | 'low' | 'available'
 
 export function hasStarted(event: Pick<EventItem, 'dateTime'>, now: number = Date.now()): boolean {
   const t = new Date(event.dateTime).getTime()
@@ -13,6 +13,7 @@ export function hasStarted(event: Pick<EventItem, 'dateTime'>, now: number = Dat
 }
 
 export function availability(event: EventItem, now: number = Date.now()): EventAvailability {
+  if (event.cancelledAt) return 'cancelled'
   if (hasStarted(event, now)) return 'started'
   if (event.seatsAvailable <= 0) return 'sold-out'
   if (event.seatsAvailable <= LOW_SEATS_THRESHOLD) return 'low'
@@ -30,6 +31,7 @@ export function maxTicketsFor(event: EventItem): number {
 
 /** Returns an error message, or null when the ticket count is valid for this event. */
 export function validateTickets(raw: string | number, event: EventItem, now: number = Date.now()): string | null {
+  if (event.cancelledAt) return 'This event has been cancelled.'
   if (hasStarted(event, now)) return 'This event has already started.'
   if (event.seatsAvailable <= 0) return 'This event is sold out.'
   const str = String(raw).trim()
@@ -49,4 +51,9 @@ export function canCancel(booking: Booking, now: number = Date.now()): boolean {
 /** Rounds to 2dp the same way the server stores money. */
 export function totalFor(price: number, tickets: number): number {
   return Math.round(price * tickets * 100) / 100
+}
+
+/** What a percentage takes off, rounded to the paisa as the server does (it has the final word). */
+export function discountFor(price: number, tickets: number, percentOff: number): number {
+  return Math.round(price * tickets * percentOff + 1e-6) / 100
 }

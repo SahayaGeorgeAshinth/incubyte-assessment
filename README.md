@@ -39,8 +39,8 @@ first load can take about a minute.
   limit, CHECK constraints in the database, constant-time login errors, non-root Docker image.
 - **Interactive API docs** at `/api/docs`, generated from an OpenAPI 3 document that a test validates and keeps in
   sync with every route.
-- **QR e-tickets with door check-in, Google Calendar links, duplicate-proof booking, password reset, calendar
-  files and attendee exports.** See
+- **Organiser cancellation, waitlists, promo codes, QR e-tickets with door check-in, Google Calendar links,
+  duplicate-proof booking, password reset, calendar files and attendee exports.** See
   [Advanced features](#advanced-features) below for what each one does and why it is there.
 - **Thorough edge cases**: duplicate and case-insensitive event codes, whole-number ticket limits, past events,
   owner-only and once-only cancellation, inverted search ranges, LIKE wildcard escaping, demoted admins losing
@@ -144,12 +144,69 @@ Each of these was built test first (a `test: ... (red)` commit, then `feat: ... 
   cells that start with `=`, `+`, `-`, `@`, tab or carriage return, so a name like `=HYPERLINK(...)` can't run as a
   formula when the file is opened in Excel or Sheets (CSV injection).
 
+### Organiser cancels an event
+
+- **What:** a "Cancel" button per upcoming event on the admin page, with an optional reason for guests. Every
+  confirmed booking is cancelled and its seats released, and each guest and everyone on the waitlist gets a notice.
+  The event then shows "Cancelled by the organiser" with the reason on My Bookings. Served by
+  `POST /events/:id/cancel`.
+- **Why:** deleting an event that people have paid for loses their bookings; real platforms such as
+  [Eventbrite](https://www.eventbrite.com/organizer/features/all-features/) cancel instead and tell attendees.
+- **How:** one transaction marks the event first with a conditional update, so a booking racing the
+  cancellation either lands before it (and is cancelled too) or is refused. Bookings are cancelled with one
+  `UPDATE ... RETURNING`, so a guest cancelling at the same moment is never counted twice. Notices go out only
+  after the transaction commits.
+  - A cancelled event can't be edited, booked, given seats, waitlisted or checked into, and drops out of the event
+    list and search. Started events and already-cancelled events are refused with a clear 409.
+  - The reason is trimmed, kept to 500 characters and collapsed to one line, so it can't break the notice.
+
+### Waitlist for sold-out events
+
+- **What:** a sold-out event shows "Join waitlist" instead of a dead button. Guests see their place ("#2 on the
+  waitlist") on the event card and on My Bookings, and can leave at any time. When seats come back (a cancellation,
+  an admin adding seats, or an edit that raises the seat count), everyone waiting gets a notice in join order.
+  Served by `POST` and `DELETE /events/:id/waitlist` and `GET /waitlist/me`.
+- **Why:** a full event still has demand, and organisers want to resell freed seats.
+  [Eventbrite's waitlist](https://www.eventbrite.com/event-ticketing/waitlist/) works the same way.
+- **How:** notices go to everyone at once and seats go to whoever books first, so no seat is held for someone who
+  never comes back. Joining locks the event row, so a join and a freed seat can't cross.
+  - You can only join when the event is really sold out, upcoming and not cancelled, and not if you already hold
+    the 10-ticket maximum. Joining twice keeps your place.
+  - Booking a ticket takes you off that event's waitlist; started events drop off your list and out of the
+    dashboard's waiting count.
+  - The admin dashboard shows how many people are waiting per event and in total.
+
+### Promo codes
+
+- **What:** admins create percentage-off codes from a "Promo codes" button on the admin page, optionally for one
+  event, with a use limit and a last day, and can switch a code off. Guests type a code in the booking window,
+  see the discount and new total before they book, and see "Saved ₹X with CODE" on My Bookings. Served by
+  `GET` and `POST /admin/promo-codes`, `POST /admin/promo-codes/:id/deactivate`, `POST /events/:id/promo-check`, and
+  an optional `promoCode` when booking.
+- **Why:** discount codes are one of the most used organiser tools
+  ([Eventbrite promo codes](https://www.eventbrite.co.uk/l/promo-codes/)).
+- **How:** a use is claimed with one conditional `UPDATE ... SET usedCount = usedCount + 1 WHERE` the code is active,
+  not expired, valid for the event and under its limit, inside the booking transaction. Two guests racing for the
+  last use can't both get it, and a failed booking never spends a use. A database check keeps uses under the limit.
+  - Codes are case-insensitive, 3-32 letters, digits, `-` or `_`, 1-100% off in whole percent. The discount is
+    rounded to the paisa and the total can't go below zero.
+  - Refused with a clear reason: unknown, switched off, expired, for another event, used up, or for an event that
+    has started or been cancelled. A rejected code is dropped from the booking window so it can't block the booking.
+  - A repeat of a booking with the same Idempotency-Key must use the same code. A use is spent when the booking is
+    made and isn't given back if the guest later cancels, so a code can't be reused by booking and cancelling.
+
 ### Smaller fixes found while testing
 
 - The event form now uses the server's code rule (3-20 letters, digits or dashes) instead of allowing 32
   characters and underscores that the server then rejected.
 - Adding seats can no longer push an event past 1,000,000 seats (the limit create and edit already used), and is
   refused for events that have already started, matching the admin screen.
+- Raising an event's seat count by editing it now tells the waitlist, as adding seats does.
+- An edit that arrived at the same moment as a cancellation could bring the event back; edits now only apply to
+  events that are not cancelled.
+- Started events no longer appear on a guest's waitlist, in the dashboard's waiting count, or in promo code
+  previews.
+- The cancellation notice now says when the event was due, instead of reading as the day it was cancelled.
 
 ## Quick start (Docker, one command)
 
@@ -200,15 +257,15 @@ npm run dev
 ## Tests
 
 ```bash
-cd backend && createdb booking_test && npm test        # 264 tests, real Postgres
-cd frontend && npm test                                 # 165 tests
+cd backend && createdb booking_test && npm test        # 316 tests, real Postgres
+cd frontend && npm test                                 # 182 tests
 npm run test:coverage   # backend      /  npm run coverage   # frontend
 ```
 
 | Package | Tests | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- | --- |
-| Backend | 264 | 99.26% | 90.82% | 100% | 99.51% |
-| Frontend | 165 | 90.6% | 84.4% | 89.09% | 94.1% |
+| Backend | 316 | 98.3% | 91.22% | 99.13% | 98.68% |
+| Frontend | 182 | 90.29% | 84.14% | 90.02% | 93.96% |
 
 Full backend test list: [backend/docs/test-report.md](backend/docs/test-report.md). CI runs both suites with
 coverage on every push and pull request, writes a coverage table to the run summary, and boots the Docker
@@ -229,7 +286,7 @@ Full reference: Swagger UI at `/api/docs` or [backend/docs/api.md](backend/docs/
 | GET | `/events`, `/events/search`, `/events/:id` | user |
 | POST / PUT / DELETE | `/events`, `/events/:id` | admin |
 | POST | `/events/:id/add-seats` | admin |
-| POST | `/events/:id/book` (optional `Idempotency-Key` header) | user |
+| POST | `/events/:id/book` (optional `Idempotency-Key` header and `promoCode`) | user |
 | GET | `/bookings/me` | user |
 | POST | `/bookings/:id/cancel` | booking owner |
 | GET | `/bookings/:id/calendar.ics` | booking owner |
@@ -237,6 +294,12 @@ Full reference: Swagger UI at `/api/docs` or [backend/docs/api.md](backend/docs/
 | GET | `/admin/events/:id/attendees` (`?format=csv`) | admin |
 | POST | `/admin/events/:id/check-in` | admin |
 | DELETE | `/admin/events/:id/check-in/:bookingId` | admin |
+| POST | `/events/:id/cancel` | admin |
+| POST / DELETE | `/events/:id/waitlist` | user |
+| GET | `/waitlist/me` | user |
+| POST | `/events/:id/promo-check` | user |
+| GET / POST | `/admin/promo-codes` | admin |
+| POST | `/admin/promo-codes/:id/deactivate` | admin |
 
 Errors are always `{ "error": "message", "details"?: [{ "path", "message" }] }` with 400, 401, 403, 404, 409,
 413, 422, 429 or 500.

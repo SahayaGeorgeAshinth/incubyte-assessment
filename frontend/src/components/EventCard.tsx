@@ -7,6 +7,7 @@ import type { Tone } from './ui'
 // eslint-disable-next-line react-refresh/only-export-components
 export function availabilityLabel(a: EventAvailability, seats: number): { text: string; tone: Tone } {
   switch (a) {
+    case 'cancelled': return { text: 'Cancelled by the organiser', tone: 'rose' }
     case 'started': return { text: 'Already started', tone: 'slate' }
     case 'sold-out': return { text: 'Sold out', tone: 'rose' }
     case 'low': return { text: `Only ${seats} left`, tone: 'amber' }
@@ -32,12 +33,21 @@ export function DateBlock({ iso, muted = false }: { iso: string; muted?: boolean
   )
 }
 
-export function EventCard({ event, onBook, now }: { event: EventItem; onBook: (e: EventItem) => void; now?: number }) {
+/** Waitlist controls for a sold-out event; position is set when you already hold a place. */
+export interface WaitlistControls {
+  position?: number
+  busy?: boolean
+  onJoin: (e: EventItem) => void
+  onLeave: (e: EventItem) => void
+}
+
+export function EventCard({ event, onBook, now, waitlist }: { event: EventItem; onBook: (e: EventItem) => void; now?: number; waitlist?: WaitlistControls }) {
   const a = availability(event, now)
   const label = availabilityLabel(a, event.seatsAvailable)
   const bookable = a === 'available' || a === 'low'
   const rel = relativeTime(event.dateTime, now)
-  const reason = a === 'started' ? 'This event has already started' : a === 'sold-out' ? 'No seats left' : undefined
+  const reason = a === 'cancelled' ? 'The organiser cancelled this event' : a === 'started' ? 'This event has already started' : a === 'sold-out' ? 'No seats left' : undefined
+  const waiting = a === 'sold-out' && waitlist?.position !== undefined
 
   return (
     <article className="card flex flex-col p-5 transition-shadow duration-200 hover:shadow-lg hover:shadow-slate-200/60" aria-labelledby={`ev-${event.id}`}>
@@ -72,11 +82,22 @@ export function EventCard({ event, onBook, now }: { event: EventItem; onBook: (e
             <p className={`mt-0.5 flex items-center gap-1.5 text-xs font-medium ${TONE_TEXT[label.tone]}`}>
               <span className={`size-1.5 rounded-full ${TONE_DOT[label.tone]}`} aria-hidden />{label.text}
             </p>
+            {waiting && <p className="mt-0.5 text-xs font-medium text-indigo-700">#{waitlist!.position} on the waitlist</p>}
           </div>
-          <button type="button" className="btn-primary" disabled={!bookable} title={reason} onClick={() => onBook(event)}
-            aria-label={bookable ? `Book tickets for ${event.name}` : `${label.text}: ${event.name}`}>
-            {a === 'sold-out' ? 'Sold out' : a === 'started' ? 'Closed' : 'Book'}
-          </button>
+          {a === 'sold-out' && waitlist ? (
+            waiting ? (
+              <button type="button" className="btn-secondary" disabled={waitlist.busy} onClick={() => waitlist.onLeave(event)}
+                aria-label={`Leave the waitlist for ${event.name}`}>Leave</button>
+            ) : (
+              <button type="button" className="btn-secondary" disabled={waitlist.busy} onClick={() => waitlist.onJoin(event)}
+                title="We'll tell you when seats free up" aria-label={`Join the waitlist for ${event.name}`}>Join waitlist</button>
+            )
+          ) : (
+            <button type="button" className="btn-primary" disabled={!bookable} title={reason} onClick={() => onBook(event)}
+              aria-label={bookable ? `Book tickets for ${event.name}` : `${label.text}: ${event.name}`}>
+              {a === 'sold-out' ? 'Sold out' : a === 'started' ? 'Closed' : a === 'cancelled' ? 'Cancelled' : 'Book'}
+            </button>
+          )}
         </div>
       </div>
     </article>

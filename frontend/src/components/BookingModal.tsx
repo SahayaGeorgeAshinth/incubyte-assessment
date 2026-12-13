@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { eventsApi } from '../api'
 import { ApiError, errorMessage } from '../api/client'
 import type { Booking, EventItem } from '../types'
-import { maxTicketsFor, totalFor, validateTickets } from '../lib/events'
+import { discountFor, maxTicketsFor, totalFor, validateTickets } from '../lib/events'
 import { formatDateTime, formatMoney } from '../lib/format'
 import { Modal } from './Modal'
 import { DateBlock } from './EventCard'
@@ -22,12 +22,19 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // One key per booking request: a retry of the same request reuses it, so a lost response never books twice.
-  const attempt = useRef<{ key: string; tickets: number } | null>(null)
+  const attempt = useRef<{ key: string; tickets: number; promo?: string } | null>(null)
+  const [promoInput, setPromoInput] = useState('')
+  const [promo, setPromo] = useState<{ code: string; percentOff: number } | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
 
   useEffect(() => {
     setQty('1')
     setError(null)
     setBusy(false)
+    setPromoInput('')
+    setPromo(null)
+    setPromoError(null)
     attempt.current = null
   }, [event?.id])
 
@@ -35,7 +42,25 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
   const max = maxTicketsFor(event)
   const n = Number(qty)
   const validation = validateTickets(qty, event)
-  const total = validation ? null : totalFor(event.price, n)
+  const subtotal = validation ? null : totalFor(event.price, n)
+  const discount = subtotal !== null && promo ? discountFor(event.price, n, promo.percentOff) : null
+  const total = subtotal === null ? null : Math.round((subtotal - (discount ?? 0)) * 100) / 100
+
+  const applyPromo = async () => {
+    const code = promoInput.trim()
+    if (!code || checking || busy) return
+    setChecking(true)
+    setPromoError(null)
+    try {
+      const quote = await eventsApi.promoCheck(event.id, code, validation ? 1 : n)
+      setPromo({ code: quote.code, percentOff: quote.percentOff })
+      setPromoInput('')
+    } catch (err) {
+      setPromoError(errorMessage(err))
+    } finally {
+      setChecking(false)
+    }
+  }
 
   const step = (delta: number) => {
     const current = /^\d+$/.test(qty) ? Number(qty) : 1
@@ -53,12 +78,17 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
     setBusy(true)
     setError(null)
     try {
-      if (!attempt.current || attempt.current.tickets !== n) attempt.current = { key: newRequestKey(), tickets: n }
-      const booking = await eventsApi.book(event.id, n, attempt.current.key)
+      const code = promo?.code
+      if (!attempt.current || attempt.current.tickets !== n || attempt.current.promo !== code) {
+        attempt.current = { key: newRequestKey(), tickets: n, promo: code }
+      }
+      const booking = await eventsApi.book(event.id, n, attempt.current.key, code)
       attempt.current = null
       onBooked(booking)
     } catch (err) {
       setError(errorMessage(err))
+      // The code stopped working (expired, used up, switched off): drop it so the price shown is real.
+      if (err instanceof ApiError && err.status === 400 && promo) setPromo(null)
       if (err instanceof ApiError && (err.status === 409 || err.status === 404)) onStale()
     } finally {
       setBusy(false)
@@ -88,9 +118,40 @@ export function BookingModal({ event, onClose, onBooked, onStale }: Props) {
             {event.seatsAvailable} seat{event.seatsAvailable === 1 ? '' : 's'} left · up to {max} per booking
           </p>
         </div>
-        <div className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <span className="text-sm text-slate-600">{/^\d+$/.test(qty) && n > 0 ? `${n} × ${formatMoney(event.price)}` : 'Total'}</span>
-          <span className="text-xl font-semibold tabular-nums" data-testid="booking-total">{total === null ? '—' : formatMoney(total)}</span>
+        <div>
+          {promo ? (
+            <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm">
+              <span className="font-medium text-emerald-800">{promo.code} · {promo.percentOff}% off</span>
+              <button type="button" className="text-xs font-medium text-emerald-800 underline" disabled={busy}
+                onClick={() => { setPromo(null); setError(null) }} aria-label={`Remove promo code ${promo.code}`}>Remove</button>
+            </div>
+          ) : (
+            <>
+              <label htmlFor="promo" className="label">Promo code</label>
+              <div className="flex gap-2">
+                <input id="promo" className="input uppercase" value={promoInput} maxLength={32} autoComplete="off" disabled={busy}
+                  aria-invalid={promoError ? true : undefined} aria-describedby={promoError ? 'promo-error' : undefined}
+                  onChange={(e) => { setPromoInput(e.target.value); setPromoError(null) }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void applyPromo() } }} />
+                <button type="button" className="btn-secondary" onClick={() => void applyPromo()} disabled={busy || checking || !promoInput.trim()}>
+                  {checking ? 'Checking…' : 'Apply'}
+                </button>
+              </div>
+              {promoError && <p id="promo-error" className="mt-1.5 text-xs text-rose-700">{promoError}</p>}
+            </>
+          )}
+        </div>
+        <div className="space-y-1 border-t border-slate-200 pt-4">
+          {discount !== null && (
+            <div className="flex items-center justify-between text-sm text-emerald-700">
+              <span>Discount</span>
+              <span className="tabular-nums" data-testid="booking-discount">−{formatMoney(discount)}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-slate-600">{/^\d+$/.test(qty) && n > 0 ? `${n} × ${formatMoney(event.price)}` : 'Total'}</span>
+            <span className="text-xl font-semibold tabular-nums" data-testid="booking-total">{total === null ? '—' : formatMoney(total)}</span>
+          </div>
         </div>
         {(error || (qty !== '' && validation)) && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error ?? validation}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

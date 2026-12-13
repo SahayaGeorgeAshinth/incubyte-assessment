@@ -24,6 +24,7 @@ model User {
   tokenVersion Int                  @default(0)
   bookings     Booking[]
   resetTokens  PasswordResetToken[]
+  waitlist     WaitlistEntry[]
 }
 
 /// A single-use password reset link. Only a SHA-256 hash of the secret is stored.
@@ -48,18 +49,24 @@ enum EventCategory {
 }
 
 model Event {
-  id             String        @id @default(uuid())
+  id                 String          @id @default(uuid())
   /// Stored upper-cased so uniqueness is effectively case-insensitive.
-  code           String        @unique
-  name           String
-  venue          String
-  category       EventCategory
-  dateTime       DateTime
-  price          Decimal       @db.Decimal(10, 2)
-  seatsAvailable Int
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  bookings       Booking[]
+  code               String          @unique
+  name               String
+  venue              String
+  category           EventCategory
+  dateTime           DateTime
+  price              Decimal         @db.Decimal(10, 2)
+  seatsAvailable     Int
+  /// Set when an admin cancels the event; its confirmed bookings are cancelled with it.
+  cancelledAt        DateTime?
+  /// Optional note shown to guests, e.g. "Storm warning".
+  cancellationReason String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  bookings           Booking[]
+  waitlist           WaitlistEntry[]
+  promoCodes         PromoCode[]
 
   @@index([dateTime])
 }
@@ -84,10 +91,44 @@ model Booking {
   checkedInAt    DateTime?
   /// Client-chosen key that makes retries of the same booking request safe (unique per user).
   idempotencyKey String?
+  /// The promo code applied at booking time (as typed, in capitals) and the amount it took off.
+  promoCode      String?
+  discount       Decimal       @default(0) @db.Decimal(12, 2)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   event          Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@unique([userId, idempotencyKey])
   @@index([userId, bookedAt])
   @@index([eventId, status])
+}
+
+/// A place in the queue for a sold-out event. Everyone waiting is told when seats free up,
+/// and the list is then cleared: seats go to whoever books first.
+model WaitlistEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  eventId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([eventId, createdAt])
+}
+
+/// A percentage discount admins hand out. Optional limits: one event, a number of uses, an expiry.
+/// A use is spent when a booking is made and is not given back if the booking is later cancelled.
+model PromoCode {
+  id         String    @id @default(uuid())
+  code       String    @unique
+  percentOff Int
+  eventId    String?
+  maxUses    Int?
+  usedCount  Int       @default(0)
+  expiresAt  DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  event      Event?    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
 }

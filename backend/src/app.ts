@@ -23,6 +23,11 @@ import { bookingRouter, eventBookingRouter } from './modules/bookings/booking.ro
 import { BookingService } from './modules/bookings/booking.service';
 import { eventRouter } from './modules/events/event.routes';
 import { EventService } from './modules/events/event.service';
+import { LogNotifier, Notifier } from './modules/notifications/notifier';
+import { eventWaitlistRouter, waitlistRouter } from './modules/waitlist/waitlist.routes';
+import { WaitlistService } from './modules/waitlist/waitlist.service';
+import { eventPromoRouter, promoAdminRouter } from './modules/promo/promo.routes';
+import { PromoCodeService } from './modules/promo/promo.service';
 
 export interface AppDependencies {
   db: PrismaClient;
@@ -31,6 +36,8 @@ export interface AppDependencies {
   rateLimits: RateLimitConfig;
   /** Delivers password reset links (logged until an email service is connected). */
   resetNotifier: PasswordResetNotifier;
+  /** Tells guests about cancelled events and freed seats (logged until email is connected). */
+  notifier: Notifier;
   /** Public website URL that reset links point to. */
   appUrl: string;
   /** Directory of a built SPA to serve alongside the API; omit to serve the API only. */
@@ -48,6 +55,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     tokens: new TokenService(),
     rateLimits: env.rateLimits,
     resetNotifier: new LogResetNotifier(),
+    notifier: new LogNotifier(),
     appUrl: env.appUrl,
     staticDir: env.staticDir,
     ...overrides,
@@ -88,14 +96,20 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
   });
   const resets = new PasswordResetService(deps.db, deps.hasher, deps.resetNotifier, deps.appUrl);
   app.use('/api/auth', authRouter(new AuthService(deps.db, deps.hasher, deps.tokens), resets, requireAuth));
-  const bookings = new BookingService(deps.db);
+  const waitlist = new WaitlistService(deps.db, deps.notifier);
+  const promos = new PromoCodeService(deps.db);
+  const bookings = new BookingService(deps.db, waitlist, promos);
   app.use(
     '/api/events',
     requireAuth,
     eventBookingRouter(bookings),
-    eventRouter(new EventService(deps.db), adminOnly),
+    eventWaitlistRouter(waitlist),
+    eventPromoRouter(promos),
+    eventRouter(new EventService(deps.db, deps.notifier, waitlist), adminOnly),
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
+  app.use('/api/waitlist', requireAuth, waitlistRouter(waitlist));
+  app.use('/api/admin/promo-codes', requireAuth, adminOnly, promoAdminRouter(promos));
   app.use(
     '/api/admin',
     requireAuth,

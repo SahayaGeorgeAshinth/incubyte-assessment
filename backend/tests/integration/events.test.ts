@@ -87,6 +87,8 @@ describe('POST /api/events', () => {
       dateTime,
       price: 75.5,
       seatsAvailable: 100,
+      cancelledAt: null,
+      cancellationReason: null,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
