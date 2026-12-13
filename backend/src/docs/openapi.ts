@@ -21,6 +21,14 @@ const R = {
   429: error('Rate limited'),
 };
 
+const newPassword = {
+  type: 'string',
+  minLength: 8,
+  maxLength: 72,
+  description: 'At least one letter and one digit',
+};
+const message = json({ type: 'object', properties: { message: { type: 'string' } } });
+
 const CATEGORIES = ['CONCERT', 'CONFERENCE', 'SPORTS', 'THEATRE', 'OTHER'];
 const eventInput = {
   code: {
@@ -100,6 +108,34 @@ export const openApiDocument = {
           event: ref('Event'),
         },
       },
+      AttendeeList: {
+        type: 'object',
+        properties: {
+          event: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              code: { type: 'string' },
+              name: { type: 'string' },
+              dateTime: { type: 'string', format: 'date-time' },
+            },
+          },
+          totalTickets: { type: 'integer' },
+          attendees: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                bookingId: { type: 'string', format: 'uuid' },
+                name: { type: 'string' },
+                email: { type: 'string', format: 'email' },
+                tickets: { type: 'integer' },
+                bookedAt: { type: 'string', format: 'date-time' },
+              },
+            },
+          },
+        },
+      },
       EventStats: {
         type: 'object',
         properties: {
@@ -165,12 +201,7 @@ export const openApiDocument = {
             properties: {
               name: { type: 'string', minLength: 1, maxLength: 100 },
               email: { type: 'string', format: 'email' },
-              password: {
-                type: 'string',
-                minLength: 8,
-                maxLength: 72,
-                description: 'At least one letter and one digit',
-              },
+              password: newPassword,
             },
           }),
         },
@@ -199,6 +230,65 @@ export const openApiDocument = {
           200: { description: 'Logged in', content: json(ref('AuthResponse')) },
           400: R[400],
           401: error('Invalid email or password'),
+          429: R[429],
+        },
+      },
+    },
+    '/auth/forgot-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Request a password reset link (same answer whether or not the account exists)',
+        description:
+          'Sends a single-use link that expires in 30 minutes. Until an email service is connected, the link is ' +
+          'written to the server log.',
+        security: [],
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['email'],
+            properties: { email: { type: 'string', format: 'email' } },
+          }),
+        },
+        responses: { 202: { description: 'Accepted', content: message }, 400: R[400], 429: R[429] },
+      },
+    },
+    '/auth/reset-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Set a new password with a reset link token; signs out every session',
+        security: [],
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['token', 'password'],
+            properties: { token: { type: 'string' }, password: newPassword },
+          }),
+        },
+        responses: {
+          200: { description: 'Password reset', content: message },
+          400: error('Validation failed, or the link is invalid, used or expired'),
+          429: R[429],
+        },
+      },
+    },
+    '/auth/change-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Change your password; other sessions are signed out and a fresh token is returned',
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['currentPassword', 'newPassword'],
+            properties: { currentPassword: { type: 'string' }, newPassword },
+          }),
+        },
+        responses: {
+          200: { description: 'Changed', content: json(ref('AuthResponse')) },
+          400: error('Validation failed, wrong current password, or unchanged password'),
+          401: R[401],
           429: R[429],
         },
       },
@@ -358,7 +448,9 @@ export const openApiDocument = {
           400: R[400],
           401: R[401],
           404: R[404],
-          409: error('Not enough seats, sold out, or event started'),
+          409: error(
+            'Not enough seats, sold out, event started, or over 10 tickets per person for this event',
+          ),
           422: error('Idempotency-Key already used for a different booking request'),
         },
       },
@@ -384,6 +476,48 @@ export const openApiDocument = {
           403: error('Not your booking'),
           404: R[404],
           409: error('Already cancelled or event started'),
+        },
+      },
+    },
+    '/bookings/{id}/calendar.ics': {
+      parameters: [idParam('Booking')],
+      get: {
+        tags: ['Bookings'],
+        summary: 'Download your booking as an iCalendar (.ics) file',
+        responses: {
+          200: {
+            description: 'iCalendar file (two-hour entry at the event time)',
+            content: { 'text/calendar': { schema: { type: 'string' } } },
+          },
+          401: R[401],
+          403: error('Not your booking'),
+          404: R[404],
+        },
+      },
+    },
+    '/admin/events/{id}/attendees': {
+      parameters: [
+        idParam('Event'),
+        {
+          name: 'format',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', enum: ['json', 'csv'], default: 'json' },
+        },
+      ],
+      get: {
+        tags: ['Admin'],
+        summary:
+          'Attendee list (confirmed bookings) for one event, as JSON or a spreadsheet-safe CSV (admin)',
+        responses: {
+          200: {
+            description: 'OK',
+            content: { ...json(ref('AttendeeList')), 'text/csv': { schema: { type: 'string' } } },
+          },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
         },
       },
     },
