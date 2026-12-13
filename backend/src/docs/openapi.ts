@@ -87,8 +87,23 @@ export const openApiDocument = {
         properties: {
           id: { type: 'string', format: 'uuid' },
           ...eventInput,
+          cancelledAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            description: 'Set when the organiser cancelled the event; it can no longer be booked',
+          },
+          cancellationReason: { type: 'string', nullable: true, maxLength: 500 },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      WaitlistPlace: {
+        type: 'object',
+        properties: {
+          eventId: { type: 'string', format: 'uuid' },
+          position: { type: 'integer', minimum: 1, description: '1 is next in line' },
+          joinedAt: { type: 'string', format: 'date-time' },
         },
       },
       EventInput: { type: 'object', required: Object.keys(eventInput), properties: eventInput },
@@ -185,6 +200,8 @@ export const openApiDocument = {
           revenue: { type: 'number' },
           confirmedBookings: { type: 'integer' },
           cancelledBookings: { type: 'integer' },
+          cancelled: { type: 'boolean', description: 'The organiser cancelled this event' },
+          waitlisted: { type: 'integer', description: 'People on the waitlist' },
         },
       },
       AdminStats: {
@@ -201,6 +218,7 @@ export const openApiDocument = {
               confirmedBookings: { type: 'integer' },
               cancelledBookings: { type: 'integer' },
               occupancyRate: { type: 'number', minimum: 0, maximum: 1 },
+              waitlisted: { type: 'integer' },
             },
           },
           events: { type: 'array', items: ref('EventStats') },
@@ -413,7 +431,7 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
-          409: error('Event code already exists'),
+          409: error('Event code already exists, or the event was cancelled'),
         },
       },
       delete: {
@@ -447,7 +465,88 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: R[404],
-          409: error('The event has already started, or the total would pass 1,000,000 seats'),
+          409: error(
+            'The event has already started or was cancelled, or the total would pass 1,000,000 seats',
+          ),
+        },
+      },
+    },
+    '/events/{id}/cancel': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Events'],
+        summary:
+          'Cancel an upcoming event (admin): cancels its bookings, releases seats and tells guests and waitlist',
+        requestBody: {
+          required: false,
+          content: json({
+            type: 'object',
+            properties: { reason: { type: 'string', maxLength: 500, description: 'Shown to guests' } },
+          }),
+        },
+        responses: {
+          200: {
+            description: 'Cancelled',
+            content: json({
+              type: 'object',
+              properties: {
+                event: ref('Event'),
+                cancelledBookings: { type: 'integer' },
+                releasedTickets: { type: 'integer' },
+              },
+            }),
+          },
+          400: R[400],
+          401: R[401],
+          403: R[403],
+          404: R[404],
+          409: error('Already cancelled, or the event has already started'),
+        },
+      },
+    },
+    '/events/{id}/waitlist': {
+      parameters: [idParam('Event')],
+      post: {
+        tags: ['Bookings'],
+        summary: 'Join the waitlist of a sold-out event; you are told when seats free up',
+        responses: {
+          200: {
+            description: 'Already on the waitlist; your current place',
+            content: json(ref('WaitlistPlace')),
+          },
+          201: { description: 'Joined', content: json(ref('WaitlistPlace')) },
+          401: R[401],
+          404: R[404],
+          409: error(
+            'Seats are available, the event started or was cancelled, or you already hold the ticket limit',
+          ),
+        },
+      },
+      delete: {
+        tags: ['Bookings'],
+        summary: 'Leave the waitlist',
+        responses: {
+          204: { description: 'Left' },
+          401: R[401],
+          404: error('Not on the waitlist for this event'),
+        },
+      },
+    },
+    '/waitlist/me': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'Your waitlist places, with each event',
+        responses: {
+          200: {
+            description: 'OK',
+            content: json({
+              type: 'array',
+              items: {
+                allOf: [ref('WaitlistPlace'), { type: 'object', properties: { event: ref('Event') } }],
+              },
+            }),
+          },
+          401: R[401],
         },
       },
     },
@@ -485,7 +584,7 @@ export const openApiDocument = {
           401: R[401],
           404: R[404],
           409: error(
-            'Not enough seats, sold out, event started, or over 10 tickets per person for this event',
+            'Not enough seats, sold out, event started or cancelled, or over 10 tickets per person for this event',
           ),
           422: error('Idempotency-Key already used for a different booking request'),
         },
@@ -578,7 +677,9 @@ export const openApiDocument = {
           401: R[401],
           403: R[403],
           404: error('Unknown event, or no booking for this event matches the code'),
-          409: error('Cancelled booking, ticket for another event, ambiguous reference, or check-in closed'),
+          409: error(
+            'Cancelled booking or event, ticket for another event, ambiguous reference, or check-in closed',
+          ),
         },
       },
     },
