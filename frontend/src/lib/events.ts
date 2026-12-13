@@ -52,3 +52,8 @@ export function canCancel(booking: Booking, now: number = Date.now()): boolean {
 export function totalFor(price: number, tickets: number): number {
   return Math.round(price * tickets * 100) / 100
 }
+
+/** What a percentage takes off, rounded to the paisa as the server does (it has the final word). */
+export function discountFor(price: number, tickets: number, percentOff: number): number {
+  return Math.round(price * tickets * percentOff + 1e-6) / 100
+}

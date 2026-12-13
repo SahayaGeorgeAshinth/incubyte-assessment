@@ -29,6 +29,9 @@ export interface Booking {
   totalPrice: number
   /** Price per ticket at booking time. */
   unitPrice?: number
+  /** Amount a promo code took off the total; 0 without one. */
+  discount?: number
+  promoCode?: string | null
   bookedAt: string
   status: BookingStatus
   cancelledAt: string | null
@@ -118,3 +121,24 @@ export interface WaitlistEntry extends WaitlistPlace { event: EventItem }
 
 /** POST /events/:id/cancel */
 export interface EventCancellation { event: EventItem; cancelledBookings: number; releasedTickets: number }
+
+/** A percentage discount admins hand out (GET /admin/promo-codes). */
+export interface PromoCode {
+  id: string
+  code: string
+  percentOff: number
+  /** Null: valid for every event. */
+  eventId: string | null
+  eventName: string | null
+  /** Null: unlimited. */
+  maxUses: number | null
+  usedCount: number
+  expiresAt: string | null
+  active: boolean
+  createdAt: string
+}
+
+export interface PromoCodeInput { code: string; percentOff: number; eventId?: string; maxUses?: number; expiresAt?: string }
+
+/** POST /events/:id/promo-check */
+export interface PromoQuote { code: string; percentOff: number; subtotal: number; discount: number; total: number }
