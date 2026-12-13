@@ -138,6 +138,21 @@ describe('using a promo code', () => {
     });
   });
 
+  it('does not preview a discount for an event that cannot be booked', async () => {
+    const started = await insertEvent({ dateTime: new Date(Date.now() - 60_000) });
+    const cancelled = await insertEvent();
+    await testDb.event.update({ where: { id: cancelled.id }, data: { cancelledAt: new Date() } });
+    await createCode({ code: 'ANY10', percentOff: 10 });
+
+    const late = await check(alice, started.id, { code: 'ANY10', tickets: 1 });
+    const off = await check(alice, cancelled.id, { code: 'ANY10', tickets: 1 });
+
+    expect(late.status).toBe(409);
+    expect(late.body.error).toBe('Event has already started');
+    expect(off.status).toBe(409);
+    expect(off.body.error).toBe('Event has been cancelled');
+  });
+
   it('charges the discounted total, records the code and counts a use', async () => {
     const event = await insertEvent({ price: 200, seatsAvailable: 10 });
     await createCode({ code: 'TWENTY', percentOff: 20, eventId: event.id });
