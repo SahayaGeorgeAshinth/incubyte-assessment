@@ -7,6 +7,7 @@ import { env } from './config/env';
 import { prisma } from './lib/prisma';
 import { adminRouter } from './modules/admin/admin.routes';
 import { StatsService } from './modules/admin/stats.service';
+import { AttendeesService } from './modules/admin/attendees.service';
 import { authenticate, requireRole } from './middleware/auth';
 import { staticSite } from './middleware/staticSite';
 import { RateLimitConfig, rateLimiter, securityHeaders } from './middleware/security';
@@ -94,7 +95,12 @@ export function createApp(overrides: Partial<AppDependencies> = {}): Express {
     eventRouter(new EventService(deps.db), adminOnly),
   );
   app.use('/api/bookings', requireAuth, bookingRouter(bookings));
-  app.use('/api/admin', requireAuth, adminOnly, adminRouter(new StatsService(deps.db)));
+  app.use(
+    '/api/admin',
+    requireAuth,
+    adminOnly,
+    adminRouter(new StatsService(deps.db), new AttendeesService(deps.db)),
+  );
 
   if (deps.staticDir) {
     app.use(staticSite(deps.staticDir));
