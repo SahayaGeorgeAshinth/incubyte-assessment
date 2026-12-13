@@ -66,4 +66,28 @@ describe('api client', () => {
     expect(errorMessage('x')).toMatch(/Something went wrong/)
     expect(fieldErrors(new Error('x'))).toEqual({})
   })
+  it('keeps the request ID of a server error so the user can quote it', async () => {
+    configureClient({ getToken: () => null, onUnauthorized: () => {} })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(500, { error: 'Internal server error', requestId: 'trace-42' }))
+    const err = (await request('/x').catch((e: unknown) => e)) as ApiError
+    expect(err.requestId).toBe('trace-42')
+    expect(errorMessage(err)).toBe('Internal server error (reference trace-42)')
+  })
+  it('falls back to the X-Request-Id header when a server error has no JSON body', async () => {
+    configureClient({ getToken: () => null, onUnauthorized: () => {} })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('<html>Bad gateway</html>', { status: 502, headers: { 'X-Request-Id': 'edge-7' } }),
+    )
+    const err = (await request('/x').catch((e: unknown) => e)) as ApiError
+    expect(err.requestId).toBe('edge-7')
+    expect(errorMessage(err)).toBe('Something went wrong. Please try again. (reference edge-7)')
+  })
+  it('shows no reference for errors the user can fix themselves', async () => {
+    configureClient({ getToken: () => null, onUnauthorized: () => {} })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Event is sold out' }), { status: 409, headers: { 'X-Request-Id': 'trace-9' } }),
+    )
+    const err = (await request('/x').catch((e: unknown) => e)) as ApiError
+    expect(errorMessage(err)).toBe('Event is sold out')
+  })
 })
